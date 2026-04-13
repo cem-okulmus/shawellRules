@@ -1,4 +1,4 @@
-module github.com/cem-okulmus/shawell
+module github.com/cem-okulmus/shawellRules
 
 go 1.20
 
