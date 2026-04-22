@@ -293,7 +293,7 @@ and:
 					pathName:                  nil,
 					value:                     targetNode,
 					sourceShape:               n.IRI,
-					sourceConstraintComponent: res(_sh + "AndConstraintComponent"),
+					sourceConstraintComponent: decode(_sh + "AndConstraintComponent"),
 					severity:                  n.severity,
 					message:                   n.message,
 				}
@@ -333,7 +333,7 @@ or:
 					pathName:                  nil,
 					value:                     targetNode,
 					sourceShape:               n.IRI,
-					sourceConstraintComponent: res(_sh + "OrConstraintComponent"),
+					sourceConstraintComponent: decode(_sh + "OrConstraintComponent"),
 					severity:                  n.severity,
 					message:                   n.message,
 				}
@@ -359,7 +359,7 @@ not:
 					pathName:                  nil,
 					value:                     targetNode,
 					sourceShape:               n.IRI,
-					sourceConstraintComponent: res(_sh + "NotConstraintComponent"),
+					sourceConstraintComponent: decode(_sh + "NotConstraintComponent"),
 					severity:                  n.severity,
 					message:                   n.message,
 				}
@@ -399,7 +399,7 @@ xone:
 					pathName:                  nil,
 					value:                     targetNode,
 					sourceShape:               n.IRI,
-					sourceConstraintComponent: res(_sh + "XoneConstraintComponent"),
+					sourceConstraintComponent: decode(_sh + "XoneConstraintComponent"),
 					severity:                  n.severity,
 					message:                   n.message,
 				}
@@ -426,7 +426,7 @@ node:
 					pathName:                  nil,
 					value:                     targetNode,
 					sourceShape:               n.IRI,
-					sourceConstraintComponent: res(_sh + "NodeConstraintComponent"),
+					sourceConstraintComponent: decode(_sh + "NodeConstraintComponent"),
 					severity:                  n.severity,
 					message:                   n.message,
 				}
@@ -461,7 +461,7 @@ func (n *NodeShape) GetValidationTargets() []TargetExpression {
 
 	// handle implicit class targets
 	if !n.IsBlank() {
-		targets = append(targets, TargetClass{class: res(n.GetIRI())})
+		targets = append(targets, TargetClass{class: decode(n.GetIRI())})
 	}
 
 	return targets
@@ -475,7 +475,7 @@ func (n *NodeShape) GetTargets() []TargetExpression {
 
 	// handle implicit class targets
 	if !n.IsBlank() {
-		targets = append(targets, TargetClass{class: res(n.GetIRI())})
+		targets = append(targets, TargetClass{class: decode(n.GetIRI())})
 	}
 
 	return targets
@@ -845,7 +845,7 @@ func (s ShaclDocument) GetVRProperty(p *PropertyShape, ep endpoint, targetsFromP
 						pathName:                  p.path,
 						value:                     v,
 						sourceShape:               p.shape.IRI,
-						sourceConstraintComponent: res(_sh + "AndConstraintComponent"),
+						sourceConstraintComponent: decode(_sh + "AndConstraintComponent"),
 						severity:                  p.shape.severity,
 						message:                   p.shape.message,
 					}
@@ -893,7 +893,7 @@ func (s ShaclDocument) GetVRProperty(p *PropertyShape, ep endpoint, targetsFromP
 						pathName:                  p.path,
 						value:                     v,
 						sourceShape:               p.shape.IRI,
-						sourceConstraintComponent: res(_sh + "OrConstraintComponent"),
+						sourceConstraintComponent: decode(_sh + "OrConstraintComponent"),
 						severity:                  p.shape.severity,
 						message:                   p.shape.message,
 					}
@@ -920,7 +920,7 @@ func (s ShaclDocument) GetVRProperty(p *PropertyShape, ep endpoint, targetsFromP
 						pathName:                  p.path,
 						value:                     v,
 						sourceShape:               p.shape.IRI,
-						sourceConstraintComponent: res(_sh + "NotConstraintComponent"),
+						sourceConstraintComponent: decode(_sh + "NotConstraintComponent"),
 						severity:                  p.shape.severity,
 						message:                   p.shape.message,
 					}
@@ -961,7 +961,7 @@ func (s ShaclDocument) GetVRProperty(p *PropertyShape, ep endpoint, targetsFromP
 						pathName:                  p.path,
 						value:                     v,
 						sourceShape:               p.shape.IRI,
-						sourceConstraintComponent: res(_sh + "XoneConstraintComponent"),
+						sourceConstraintComponent: decode(_sh + "XoneConstraintComponent"),
 						severity:                  p.shape.severity,
 						message:                   p.shape.message,
 					}
@@ -989,7 +989,7 @@ func (s ShaclDocument) GetVRProperty(p *PropertyShape, ep endpoint, targetsFromP
 						pathName:                  p.path,
 						value:                     v,
 						sourceShape:               p.shape.IRI,
-						sourceConstraintComponent: res(_sh + "NodeConstraintComponent"),
+						sourceConstraintComponent: decode(_sh + "NodeConstraintComponent"),
 						severity:                  p.shape.severity,
 						message:                   p.shape.message,
 					}
@@ -1052,7 +1052,7 @@ func (s ShaclDocument) GetVRProperty(p *PropertyShape, ep endpoint, targetsFromP
 					focusNode:                 target,
 					pathName:                  p.path,
 					sourceShape:               p.shape.IRI,
-					sourceConstraintComponent: res(_sh + "QualifiedMaxCountConstraintComponent"),
+					sourceConstraintComponent: decode(_sh + "QualifiedMaxCountConstraintComponent"),
 					severity:                  p.shape.severity,
 					message:                   p.shape.message,
 				}
@@ -1067,7 +1067,7 @@ func (s ShaclDocument) GetVRProperty(p *PropertyShape, ep endpoint, targetsFromP
 					focusNode:                 target,
 					pathName:                  p.path,
 					sourceShape:               p.shape.IRI,
-					sourceConstraintComponent: res(_sh + "QualifiedMinCountConstraintComponent"),
+					sourceConstraintComponent: decode(_sh + "QualifiedMinCountConstraintComponent"),
 					severity:                  p.shape.severity,
 					message:                   p.shape.message,
 				}

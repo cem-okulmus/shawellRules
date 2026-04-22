@@ -1,6 +1,6 @@
 module github.com/cem-okulmus/shawellRules
 
-go 1.20
+go 1.22
 
 require (
 	github.com/cem-okulmus/rdf2go-1 v0.1.6

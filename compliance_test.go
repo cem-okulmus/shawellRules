@@ -100,6 +100,7 @@ func (t EARLTestResult) String() string {
 }
 
 func CoreTests() (tests []string) {
+
 	// Complex:
 	tests = append(tests, "/complex/personexample")
 	tests = append(tests, "/complex/shacl-shacl")
@@ -163,7 +164,7 @@ func CoreTests() (tests []string) {
 	// property:
 	tests = append(tests, "/property/and-001")
 	tests = append(tests, "/property/class-001")
-	// tests = append(tests, "/property/datatype-001")
+	tests = append(tests, "/property/datatype-001")
 	tests = append(tests, "/property/datatype-002")
 	tests = append(tests, "/property/datatype-003")
 	tests = append(tests, "/property/datatype-ill-formed")
@@ -244,9 +245,9 @@ func Compliance(t *testing.T) EARLReport {
 	var basedir string = "resources/W3_SHACL_Test_Suite_Core"
 
 	earl := EARLReport{
-		validatorName:       res("https://github.com/cem-okulmus/shawell"),
+		validatorName:       decode("https://github.com/cem-okulmus/shawell"),
 		validatorNameString: "shaWell",
-		developer:           res("https://github.com/cem-okulmus"),
+		developer:           decode("https://github.com/cem-okulmus"),
 	}
 
 	earlInfo := "Sparql engine being used: GraphDB 10.3.3"
@@ -388,9 +389,9 @@ func LogicProgram(t *testing.T) EARLReport {
 	var basedir string = "resources/W3_SHACL_Test_Suite_Core"
 
 	earl := EARLReport{
-		validatorName:       res("https://github.com/cem-okulmus/shawell"),
+		validatorName:       decode("https://github.com/cem-okulmus/shawell"),
 		validatorNameString: "shaWell",
-		developer:           res("https://github.com/cem-okulmus"),
+		developer:           decode("https://github.com/cem-okulmus"),
 	}
 
 	earlInfo := "Sparql engine being used: GraphDB 10.3.3"
@@ -435,7 +436,7 @@ func LogicProgram(t *testing.T) EARLReport {
 			omitVR:      false,
 			vrOutFile:   nil,
 			silent:      true,
-			forceLP:     true, // force logic program translation for all tests
+			forceLP:     false, // force logic program translation for all tests
 			onlyLP:      false,
 			onlyQueries: false,
 		}

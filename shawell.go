@@ -49,9 +49,23 @@ func check(e error) {
 	}
 }
 
-// res creates an RDF resource term from the given string.
-func res(s string) rdf.Term {
-	return rdf.NewResource(s)
+// decode reconstructs an rdf.Term from an encoded string produced by rewrite.
+// It uses the prefix ("IRI", "Blank", "Literal") to determine the concrete type
+// and looks up the original raw value in renameMap.
+func decode(encoded string) rdf.Term {
+	raw := renameMap[encoded]
+	switch {
+	case strings.HasPrefix(encoded, "iri"):
+		return rdf.NewResource(raw)
+	case strings.HasPrefix(encoded, "blank"):
+		return rdf.NewBlankNode(raw)
+	case strings.HasPrefix(encoded, "literal"):
+		return rdf.NewLiteral(raw)
+	case strings.HasPrefix(encoded, "term"):
+		return rdf.NewLiteral(raw)
+	default: // in this case, res is being used to create a new IRI from a rawValue string
+		return rdf.NewResource(encoded)
+	}
 }
 
 var prefixes map[string]string = make(map[string]string)
@@ -175,7 +189,7 @@ func abbr(in string) string {
 // 	return out
 // }
 
-var ResA = res(_rdf + "type")
+var ResA = decode(_rdf + "type")
 
 type timeComposer struct {
 	times []labelTime
@@ -204,6 +218,16 @@ func (l labelTime) String() string {
 
 var QueryStore []string
 
+// getConsequences compiles a given SHACL rule set into a logic program, executes it against the SPARQL endpoint
+// and collects the resulting consequences as RDF triples in a graph.
+// Parameters:
+//   - ruleSet: the set of SHACL rules to compile and execute
+//   - ep: the SPARQL endpoint to query for data during rule execution
+//   - parsedDoc: the parsed SHACL document, used for context during compilation
+//   - debug: flag to enable debug output
+//   - silent: flag to suppress output
+//
+// Returns a graph containing the RDF triples that are consequences of applying the rules.
 func getConsequences(ruleSet *RuleSet, ep *SparqlEndpoint, parsedDoc ShaclDocument, debug, silent bool) (consequences *rdf.Graph) {
 	ruleLP, tripleHeadPredicates := ruleSet.CompileIntoLP(ep)
 
@@ -221,7 +245,10 @@ func getConsequences(ruleSet *RuleSet, ep *SparqlEndpoint, parsedDoc ShaclDocume
 		for row := range table.IterRows() {
 			// check if the predicate of this answer is of the tripleHeadPredicates that were enc
 
-			if _, ok := tripleHeadPredicates[reverseMap[row[0].RawValue()]]; ok {
+			// fmt.Println("Raw value to check: ", row[0].RawValue())
+			// fmt.Println("Unencoded value to check: ", reverseMap[row[0].RawValue()])
+
+			if _, ok := tripleHeadPredicates[row[0].RawValue()]; ok {
 
 				if len(row) != 3 {
 					log.Panicln("Unexpected number of columns in rule answer! Expected 3, got ", len(row))
@@ -230,6 +257,8 @@ func getConsequences(ruleSet *RuleSet, ep *SparqlEndpoint, parsedDoc ShaclDocume
 				subject := row[1]
 				predicate := row[0]
 				object := row[2]
+
+				fmt.Println("adding new triple: ", subject, " ", predicate, " ", object, " .")
 
 				graph.AddTriple(subject, predicate, object)
 
@@ -353,7 +382,7 @@ func answerShacl(ep *SparqlEndpoint, parsedDoc ShaclDocument, ruleSet *RuleSet, 
 
 		fmt.Println("Unified LP: ", lp)
 
-		lpTables = lp.Answer(debug, false)
+		lpTables = lp.AnswerUnary(debug, false)
 		d = time.Since(start)
 		msec = d.Seconds() * float64(time.Second/time.Millisecond)
 		c.times = append(c.times, labelTime{time: msec, label: "DLV solving"})

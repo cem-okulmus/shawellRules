@@ -2,8 +2,12 @@ package main
 
 import (
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
+
+	rdf "github.com/cem-okulmus/rdf2go-1"
 )
 
 // ──────────────────────────────────────────────────────────────────────────────
@@ -519,6 +523,74 @@ PREFIX ex: <http://example.com/>
 	}
 	if negCount != 2 {
 		t.Fatalf("expected 2 negation blocks, got %d", negCount)
+	}
+}
+
+// Aims to test a RuleSet functionality in a actual run of shawell, with
+// an RDF graph as input, in addition the RuleSet
+func TestParseRuleSet_IntegrationTest(t *testing.T) {
+
+	dlv = "bin/dlv"
+
+	endpoint := GetSparqlEndpoint(
+		"http://localhost:7200/repositories/graphdb",
+		"http://localhost:7200/repositories/graphdb/statements",
+		"",
+		"",
+		false,
+		true,
+		"",
+	)
+
+	testString := "resources/simple_SHACL_rules_tests" + "/simple_test" + ".ttl"
+
+	shaclDoc, err := os.Open(testString)
+	check(err)
+	defer shaclDoc.Close()
+
+	g2 := rdf.NewGraph(_sh)
+
+	err = g2.Parse(shaclDoc, "text/turtle")
+	check(err)
+
+	prefixes = make(map[string]string) // reset
+	GetNameSpace(shaclDoc)
+
+	basename := filepath.Base(testString)
+	fileName := strings.TrimSuffix(basename, filepath.Ext(basename))
+	res := endpoint.Insert(g2, "<"+_sh+fileName+">")
+	check(res)
+	graphName := "<" + _sh + fileName + ">"
+
+	parsedDoc := GetShaclDocument(g2, graphName, endpoint, false)
+	parsedDoc.debug = false
+
+	input := `
+PREFIX ex: <http://datashapes.org/sh/tests/core/complex/personexample.test#> 
+
+(?x ex:p ?y) :- (?x ex:ssn ?y), NOT { (?x ex:t ?y) } .
+`
+
+	rs, err := ParseRuleSet(input)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	config := config{
+		debug:       false,
+		omitVR:      false,
+		vrOutFile:   nil,
+		silent:      true,
+		forceLP:     true, // force logic program translation for all tests
+		onlyLP:      false,
+		onlyQueries: false,
+	}
+
+	actual := answerShacl(endpoint, parsedDoc, &rs, config)
+
+	if !actual.conforms {
+		fmt.Println("The Validation Report: ", actual)
+		t.Fatal("Expected SHACL Rules instances to validate, but validation failed")
 	}
 }
 

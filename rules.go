@@ -269,7 +269,7 @@ func (r RuleAtom) serialise(prefix map[string]string) string {
 	case AtomTriple:
 
 		s := rewriteRuleTerm(r.Subject, prefix)
-		fmt.Println("before encode ", r.Predicate, "after encode", rewriteRuleTerm(r.Predicate, prefix))
+		// fmt.Println("before encode ", r.Predicate, "after encode", rewriteRuleTerm(r.Predicate, prefix))
 		p := rewriteRuleTerm(r.Predicate, prefix)
 		o := rewriteRuleTerm(r.Object, prefix)
 
@@ -295,7 +295,7 @@ func (rs RuleSet) CompileIntoLP(ep *SparqlEndpoint) (lp serialisedProgram, tripl
 
 	for _, r := range rs.Rules {
 		if r.Head.Kind == AtomTriple {
-			tripleHeadPredicates[r.Head.Predicate.Value] = struct{}{}
+			tripleHeadPredicates[unwrapPrefix(r.Head.Predicate.Value, rs.Prefixes)] = struct{}{}
 		}
 		for _, b := range r.Body.Atoms {
 			if b.Kind == AtomTriple {
@@ -316,10 +316,10 @@ func (rs RuleSet) CompileIntoLP(ep *SparqlEndpoint) (lp serialisedProgram, tripl
 		sparqlQuery := ruleAtomToSPAQRL(predicateName)
 		results := ep.QueryFlat(sparqlQuery)
 
-		fmt.Println("len of results ", results.Len())
+		// fmt.Println("len of results ", results.Len())
 
 		for res := range results.IterRows() {
-			fmt.Println("before encode ", res[0], " after encode ", rewrite(res[0]))
+			// fmt.Println("before encode ", res[0], " after encode ", rewrite(res[0]))
 			fact := serialisedRule{
 				head: fmt.Sprint(rewrite(res[0]), "(", rewrite(res[1]), ",", rewrite(res[2]), ")"),
 			}

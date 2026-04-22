@@ -30,22 +30,22 @@ func ExtractValidationReport(graph *rdf2go.Graph) (out *ValidationReport, err er
 
 	// this part only works for test suite stuff
 	_sht := prefixes["sht:"] // living dangerously
-	found := graph.One(nil, res(_rdf+"type"), res(_sht+"Validate"))
+	found := graph.One(nil, decode(_rdf+"type"), decode(_sht+"Validate"))
 	if found != nil {
 		// fmt.Println("Prefixes: ", prefixes)
 		// return nil, errors.New("not a valid test suite file")
 		out.testName = found.Subject
 	}
 
-	LabelFound := graph.One(found.Subject, res(_rdfs+"label"), nil)
+	LabelFound := graph.One(found.Subject, decode(_rdfs+"label"), nil)
 	if LabelFound != nil {
 		// fmt.Println("Prefixes: ", prefixes)
 		// return nil, errors.New("not a valid test suite file")
 		out.label = LabelFound.Object
 	}
 
-	dataGraphFound := graph.One(nil, res(_sht+"dataGraph"), nil)
-	shapesGraphFound := graph.One(nil, res(_sht+"shapesGraph"), nil)
+	dataGraphFound := graph.One(nil, decode(_sht+"dataGraph"), nil)
+	shapesGraphFound := graph.One(nil, decode(_sht+"shapesGraph"), nil)
 
 	if dataGraphFound != nil {
 		out.dataGraph = dataGraphFound.Object
@@ -58,17 +58,17 @@ func ExtractValidationReport(graph *rdf2go.Graph) (out *ValidationReport, err er
 
 	// parse generic ValidationReports
 
-	vr := graph.One(nil, res(_rdf+"type"), res(_sh+"ValidationReport"))
+	vr := graph.One(nil, decode(_rdf+"type"), decode(_sh+"ValidationReport"))
 	if vr == nil {
 		return nil, errors.New("no validation report defined")
 	}
 
-	conformTriple := graph.One(vr.Subject, res(_sh+"conforms"), nil)
+	conformTriple := graph.One(vr.Subject, decode(_sh+"conforms"), nil)
 	if conformTriple == nil {
 		return nil, errors.New("missing sh:conforms in ValidationReport")
 	}
 
-	results := graph.All(vr.Subject, res(_sh+"result"), nil)
+	results := graph.All(vr.Subject, decode(_sh+"result"), nil)
 
 	for i := range results {
 		rTriple := results[i]
@@ -107,14 +107,14 @@ func NilIfBlank(input rdf2go.Term) rdf2go.Term {
 // Returns details about which constraint was violated, on which focus node, and with what value.
 func ExtractValidationResult(sub rdf2go.Term, graph *rdf2go.Graph) (out *ValidationResult, err error) {
 	out = &ValidationResult{}
-	focusBindings := graph.All(sub, res(_sh+"focusNode"), nil)
+	focusBindings := graph.All(sub, decode(_sh+"focusNode"), nil)
 	if len(focusBindings) != 1 {
 		allBindings := graph.All(sub, nil, nil)
 		return out, errors.New(fmt.Sprint(" invalid number of sh:focusNode tripes: ", len(focusBindings), " at sub ", sub, " all bindings ", allBindings))
 	}
 	out.focusNode = focusBindings[0].Object
 
-	pathBinding := graph.All(sub, res(_sh+"resultPath"), nil)
+	pathBinding := graph.All(sub, decode(_sh+"resultPath"), nil)
 	if len(pathBinding) > 1 {
 		return out, errors.New(fmt.Sprint(" invalid number of sh:resultPath tripes: ", len(focusBindings)))
 	} else if len(pathBinding) == 1 {
@@ -124,20 +124,20 @@ func ExtractValidationResult(sub rdf2go.Term, graph *rdf2go.Graph) (out *Validat
 		}
 	}
 
-	valueBinding := graph.All(sub, res(_sh+"value"), nil)
+	valueBinding := graph.All(sub, decode(_sh+"value"), nil)
 	if len(valueBinding) > 1 {
 		return out, errors.New(fmt.Sprint(" invalid number of sh:value tripes: ", len(focusBindings)))
 	} else if len(valueBinding) == 1 {
 		out.value = valueBinding[0].Object
 	}
 
-	sourceCCBinding := graph.All(sub, res(_sh+"sourceConstraintComponent"), nil)
+	sourceCCBinding := graph.All(sub, decode(_sh+"sourceConstraintComponent"), nil)
 	if len(sourceCCBinding) != 1 {
 		return out, errors.New(fmt.Sprint(" invalid number of sh:sourceConstraintComponent tripes: ", len(sourceCCBinding)))
 	}
 	out.sourceConstraintComponent = sourceCCBinding[0].Object
 
-	sourceShapeBinding := graph.All(sub, res(_sh+"sourceShape"), nil)
+	sourceShapeBinding := graph.All(sub, decode(_sh+"sourceShape"), nil)
 	if len(sourceShapeBinding) > 1 {
 		return out, errors.New(fmt.Sprint(" invalid number of sh:sourceShape tripes: ", len(sourceShapeBinding)))
 	} else if len(sourceShapeBinding) == 1 {
@@ -148,7 +148,7 @@ func ExtractValidationResult(sub rdf2go.Term, graph *rdf2go.Graph) (out *Validat
 
 	out.message = make(map[string]rdf2go.Term)
 
-	messageBindings := graph.All(sub, res(_sh+"resultMessage"), nil)
+	messageBindings := graph.All(sub, decode(_sh+"resultMessage"), nil)
 	for i := range messageBindings {
 		messageLiteral, ok := messageBindings[i].Object.(*rdf2go.Literal)
 		if !ok {
@@ -165,7 +165,7 @@ func ExtractValidationResult(sub rdf2go.Term, graph *rdf2go.Graph) (out *Validat
 		out.message[messageLang] = messageVal
 	}
 
-	severityBinding := graph.All(sub, res(_sh+"resultSeverity"), nil)
+	severityBinding := graph.All(sub, decode(_sh+"resultSeverity"), nil)
 	if len(severityBinding) != 1 {
 		return out, errors.New(fmt.Sprint(" invalid number of sh:resultSeverity tripes: ", len(severityBinding)))
 	}
@@ -213,7 +213,7 @@ func (v ValidationReport) String() string {
 
 	sb.WriteString("\t\t<" + _rdf + "type> <" + _sh + "ValidationReport" + "> ;\n")
 
-	resTerm := rdf2go.NewLiteralWithDatatype(fmt.Sprint(v.conforms), res(_xsd+"boolean"))
+	resTerm := rdf2go.NewLiteralWithDatatype(fmt.Sprint(v.conforms), decode(_xsd+"boolean"))
 	sb.WriteString("\t\t<" + _sh + "conforms> " + resTerm.String() + " ;\n")
 
 	for i := range v.results {
@@ -275,7 +275,7 @@ func (vr ValidationResult) StringGeneric(comparison bool) string {
 			case vrType.Datatype.RawValue() == _xsd+"string":
 				vrType.Datatype = nil
 				if !QuotedString(vrType.String()) {
-					vrType.Datatype = res(_xsd + "string")
+					vrType.Datatype = decode(_xsd + "string")
 				}
 
 			case vrType.Datatype.RawValue() == _rdf+"langString":
@@ -289,7 +289,7 @@ func (vr ValidationResult) StringGeneric(comparison bool) string {
 			case vrType.Datatype.RawValue() == _xsd+"string":
 				vrType.Datatype = nil
 				if !QuotedString(vrType.String()) {
-					vrType.Datatype = res(_xsd + "string")
+					vrType.Datatype = decode(_xsd + "string")
 				}
 
 			case vrType.Datatype.RawValue() == _rdf+"langString":
@@ -341,7 +341,7 @@ func (vr ValidationResult) StringGeneric(comparison bool) string {
 				case vrType.Datatype.RawValue() == _xsd+"string":
 					vrType.Datatype = nil
 					if !QuotedString(vrType.String()) {
-						vrType.Datatype = res(_xsd + "string")
+						vrType.Datatype = decode(_xsd + "string")
 					}
 
 				case vrType.Datatype.RawValue() == _rdf+"langString":
@@ -355,7 +355,7 @@ func (vr ValidationResult) StringGeneric(comparison bool) string {
 				case vrType.Datatype.RawValue() == _xsd+"string":
 					vrType.Datatype = nil
 					if !QuotedString(vrType.String()) {
-						vrType.Datatype = res(_xsd + "string")
+						vrType.Datatype = decode(_xsd + "string")
 					}
 
 				case vrType.Datatype.RawValue() == _rdf+"langString":
@@ -480,7 +480,7 @@ var constDatatypes = []string{
 	"integer",
 	"double",
 	"float",
-	"date",
+	// "date",  No longer SPARQL compliant to convert to date ?
 	"time",
 	"dateTime",
 	"dateTimeStamp",
@@ -589,11 +589,11 @@ func (v ValueTypeConstraint) SparqlCheck(ep endpoint, obj string, path PropertyP
 
 		switch v.vt {
 		case class:
-			report.sourceConstraintComponent = res(_sh + "ClassConstraintComponent")
+			report.sourceConstraintComponent = decode(_sh + "ClassConstraintComponent")
 		case nodeKind:
-			report.sourceConstraintComponent = res(_sh + "NodeKindConstraintComponent")
+			report.sourceConstraintComponent = decode(_sh + "NodeKindConstraintComponent")
 		case datatype:
-			report.sourceConstraintComponent = res(_sh + "DatatypeConstraintComponent")
+			report.sourceConstraintComponent = decode(_sh + "DatatypeConstraintComponent")
 		}
 
 		if focusNodeisValueNode {
@@ -686,19 +686,21 @@ func (v ValueTypeConstraint) SparqlBody(obj string, path PropertyPath) (out stri
 
 		if RecognisedDatatype(v.term) { // recognised data type
 			if path != nil {
-				b4 := fmt.Sprint("( (datatype(", uniqObj, ") = xsd:string ) || (datatype(", uniqObj, ") != ", v.term.String(), " )) ||")
-				if v.term.RawValue() == _xsd+"string" {
-					b4 = ""
-				}
+				// b4 := fmt.Sprint("( (datatype(", uniqObj, ") = xsd:string ) || (datatype(", uniqObj, ") != ", v.term.String(), " )) ||")
+				b4 := fmt.Sprint("( (datatype(", uniqObj, ") != ", v.term.String(), " )) ||")
+				// if v.term.RawValue() == _xsd+"string" {
+				// 	b4 = ""
+				// }
 				// inner := "FILTER ( datatype( " + uniqObj + ") != " + v.term.RawValue() + " ) ."
 				inner := fmt.Sprint("FILTER ( ", b4, " ", v.term.String(), "(str(", uniqObj, ")) != ", uniqObj, " ) .")
 
 				out = fmt.Sprint("FILTER NOT EXISTS { ?sub ", path.PropertyString(), " ", uniqObj, " . ", inner, "}")
 			} else {
-				b4 := fmt.Sprint("( (datatype(", obj, ") = xsd:string ) || (datatype(", obj, ") = ", v.term.String(), " )) &&")
-				if v.term.RawValue() == _xsd+"string" {
-					b4 = ""
-				}
+				// b4 := fmt.Sprint("( (datatype(", obj, ") = xsd:string ) || (datatype(", obj, ") = ", v.term.String(), " )) &&")
+				b4 := fmt.Sprint("( (datatype(", obj, ") = ", v.term.String(), " )) &&")
+				// if v.term.RawValue() == _xsd+"string" {
+				// 	b4 = ""
+				// }
 				// out = "FILTER (     datatype( " + obj + ") = " + v.term.RawValue() + " ) ."
 				out = fmt.Sprint("FILTER ( ", b4, " ", v.term.String(), "(str(", obj, ")) = ", obj, " ) .")
 			}
@@ -929,13 +931,13 @@ func (v ValueRangeConstraint) SparqlCheck(ep endpoint, obj string, path Property
 
 		switch v.vr {
 		case minExcl:
-			report.sourceConstraintComponent = res(_sh + "MinExclusiveConstraintComponent")
+			report.sourceConstraintComponent = decode(_sh + "MinExclusiveConstraintComponent")
 		case maxExcl:
-			report.sourceConstraintComponent = res(_sh + "MaxExclusiveConstraintComponent")
+			report.sourceConstraintComponent = decode(_sh + "MaxExclusiveConstraintComponent")
 		case minIncl:
-			report.sourceConstraintComponent = res(_sh + "MinInclusiveConstraintComponent")
+			report.sourceConstraintComponent = decode(_sh + "MinInclusiveConstraintComponent")
 		case maxIncl:
-			report.sourceConstraintComponent = res(_sh + "MaxInclusiveConstraintComponent")
+			report.sourceConstraintComponent = decode(_sh + "MaxInclusiveConstraintComponent")
 		}
 
 		if focusNodeisValueNode {
@@ -1154,15 +1156,15 @@ func (v StringBasedConstraint) SparqlCheck(ep endpoint, obj string, path Propert
 
 		switch v.sb {
 		case minLen:
-			report.sourceConstraintComponent = res(_sh + "MinLengthConstraintComponent")
+			report.sourceConstraintComponent = decode(_sh + "MinLengthConstraintComponent")
 		case maxLen:
-			report.sourceConstraintComponent = res(_sh + "MaxLengthConstraintComponent")
+			report.sourceConstraintComponent = decode(_sh + "MaxLengthConstraintComponent")
 		case pattern:
-			report.sourceConstraintComponent = res(_sh + "PatternConstraintComponent")
+			report.sourceConstraintComponent = decode(_sh + "PatternConstraintComponent")
 		case langIn:
-			report.sourceConstraintComponent = res(_sh + "LanguageInConstraintComponent")
+			report.sourceConstraintComponent = decode(_sh + "LanguageInConstraintComponent")
 		case uniqLang:
-			report.sourceConstraintComponent = res(_sh + "UniqueLangConstraintComponent")
+			report.sourceConstraintComponent = decode(_sh + "UniqueLangConstraintComponent")
 		}
 
 		if focusNodeisValueNode {
@@ -1387,7 +1389,7 @@ func ExtractStringBasedConstraint(graph *rdf2go.Graph, triple *rdf2go.Triple) (o
 		out = StringBasedConstraint{sb: maxLen, length: val, id: id}
 	case _sh + "pattern":
 		// check if "sh:flags" defined:
-		flags := graph.One(triple.Subject, res(_sh+"flags"), nil)
+		flags := graph.One(triple.Subject, decode(_sh+"flags"), nil)
 		if flags != nil {
 			out = StringBasedConstraint{
 				sb:      pattern,
@@ -1537,13 +1539,13 @@ func (v PropertyPairConstraint) SparqlCheck(ep endpoint, obj string, path Proper
 
 		switch v.pp {
 		case equals:
-			report.sourceConstraintComponent = res(_sh + "EqualsConstraintComponent")
+			report.sourceConstraintComponent = decode(_sh + "EqualsConstraintComponent")
 		case disjoint:
-			report.sourceConstraintComponent = res(_sh + "DisjointConstraintComponent")
+			report.sourceConstraintComponent = decode(_sh + "DisjointConstraintComponent")
 		case lessThan:
-			report.sourceConstraintComponent = res(_sh + "LessThanConstraintComponent")
+			report.sourceConstraintComponent = decode(_sh + "LessThanConstraintComponent")
 		case lessThanOrEquals:
-			report.sourceConstraintComponent = res(_sh + "LessThanOrEqualsConstraintComponent")
+			report.sourceConstraintComponent = decode(_sh + "LessThanOrEqualsConstraintComponent")
 		}
 
 		if inEqualsCase && path != nil {
@@ -1844,11 +1846,11 @@ func (v OtherConstraint) SparqlCheck(ep endpoint, obj string, path PropertyPath,
 
 		switch v.oc {
 		case in:
-			report.sourceConstraintComponent = res(_sh + "InConstraintComponent")
+			report.sourceConstraintComponent = decode(_sh + "InConstraintComponent")
 		case hasValue:
-			report.sourceConstraintComponent = res(_sh + "HasValueConstraintComponent")
+			report.sourceConstraintComponent = decode(_sh + "HasValueConstraintComponent")
 		case closed:
-			report.sourceConstraintComponent = res(_sh + "ClosedConstraintComponent")
+			report.sourceConstraintComponent = decode(_sh + "ClosedConstraintComponent")
 		}
 
 		if focusNodeisValueNode && v.oc != hasValue {
@@ -2058,7 +2060,7 @@ func ExtractOtherConstraint(graph *rdf2go.Graph, triple *rdf2go.Triple) (out Oth
 		}
 
 		// check if any ignoredProperties
-		ignoredProp := graph.All(triple.Subject, res(_sh+"ignoredProperties"), nil)
+		ignoredProp := graph.All(triple.Subject, decode(_sh+"ignoredProperties"), nil)
 
 		if len(ignoredProp) > 1 {
 			// log.Panicln("Defined sh:ignoredProperties more than once for a node shape.")
@@ -2226,7 +2228,7 @@ func (a AndListConstraint) String() string {
 // IsPropertyShape checks for the necessary "path" property, to decide what kind of shape
 // a term can be
 func IsPropertyShape(graph *rdf2go.Graph, term rdf2go.Term) bool {
-	res := graph.One(term, res(_sh+"path"), nil)
+	res := graph.One(term, decode(_sh+"path"), nil)
 
 	return res != nil
 }
@@ -2572,9 +2574,9 @@ func (s *ShaclDocument) ExtractQSConstraint(graph *rdf2go.Graph, triple *rdf2go.
 
 	var err2 error
 	// find max and min
-	minTriple := graph.One(triple.Subject, res(_sh+"qualifiedMinCount"), nil)
-	disjoint := graph.One(triple.Subject, res(_sh+"qualifiedValueShapesDisjoint"), nil)
-	maxTriple := graph.One(triple.Subject, res(_sh+"qualifiedMaxCount"), nil)
+	minTriple := graph.One(triple.Subject, decode(_sh+"qualifiedMinCount"), nil)
+	disjoint := graph.One(triple.Subject, decode(_sh+"qualifiedValueShapesDisjoint"), nil)
+	maxTriple := graph.One(triple.Subject, decode(_sh+"qualifiedMaxCount"), nil)
 	if minTriple != nil {
 		out.min, err2 = strconv.Atoi(minTriple.Object.RawValue())
 		if err2 != nil {
@@ -2691,9 +2693,9 @@ func (v CardinalityConstraints) SparqlCheck(ep endpoint, obj string, path Proper
 		report.sourceShape = shapeNames
 
 		if v.min {
-			report.sourceConstraintComponent = res(_sh + "MinCountConstraintComponent")
+			report.sourceConstraintComponent = decode(_sh + "MinCountConstraintComponent")
 		} else {
-			report.sourceConstraintComponent = res(_sh + "MaxCountConstraintComponent")
+			report.sourceConstraintComponent = decode(_sh + "MaxCountConstraintComponent")
 		}
 
 		reports = append(reports, report)
