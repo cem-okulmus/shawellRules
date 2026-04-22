@@ -221,10 +221,16 @@ func CoreTests() (tests []string) {
 // in case of no compliance. Partial Compliance is reported, but not treated
 // as an error for the purposes of this test. An EARL report is also output.
 func TestCompliance(t *testing.T) {
-	Compliance(t)
+	Compliance(t, false)
 }
 
-func Compliance(t *testing.T) EARLReport {
+// TestLogicProgram tests whether the translation to logic programs is compliant
+// with SHACL core, producing an EARL report of the test findings
+func TestLogicProgram(t *testing.T) {
+	Compliance(t, true)
+}
+
+func Compliance(t *testing.T, forceLP bool) EARLReport {
 	var tests []string = CoreTests()
 
 	dlv = "bin/dlv"
@@ -245,8 +251,8 @@ func Compliance(t *testing.T) EARLReport {
 	var basedir string = "resources/W3_SHACL_Test_Suite_Core"
 
 	earl := EARLReport{
-		validatorName:       decode("https://github.com/cem-okulmus/shawell"),
-		validatorNameString: "shaWell",
+		validatorName:       decode("https://github.com/cem-okulmus/shawellRules"),
+		validatorNameString: "shaWellRules",
 		developer:           decode("https://github.com/cem-okulmus"),
 	}
 
@@ -255,7 +261,6 @@ func Compliance(t *testing.T) EARLReport {
 	for _, testStringCompact := range tests {
 
 		testString := basedir + testStringCompact + ".ttl"
-
 		fmt.Print("Testing: ", testString, " ... ")
 
 		shaclDoc, err := os.Open(testString)
@@ -271,7 +276,7 @@ func Compliance(t *testing.T) EARLReport {
 		GetNameSpace(shaclDoc)
 
 		var VR *ValidationReport
-
+		var isomorph bool
 		var graphName string
 
 		VR, err = ExtractValidationReport(g2)
@@ -286,6 +291,7 @@ func Compliance(t *testing.T) EARLReport {
 
 		err = endpoint.ClearGraph("<" + _sh + fileName + ">")
 		check(err)
+
 		res := endpoint.Insert(g2, "<"+_sh+fileName+">")
 		check(res)
 		graphName = "<" + _sh + fileName + ">"
@@ -293,13 +299,12 @@ func Compliance(t *testing.T) EARLReport {
 		parsedDoc.debug = false
 		activeDoc = &parsedDoc
 
-		var isomorph bool
 		config := config{
 			debug:       false,
 			omitVR:      false,
 			vrOutFile:   nil,
 			silent:      true,
-			forceLP:     false, // only force logic program translation for tests that require it
+			forceLP:     forceLP,
 			onlyLP:      false,
 			onlyQueries: false,
 		}
@@ -372,168 +377,12 @@ func Compliance(t *testing.T) EARLReport {
 	return earl
 }
 
-// TestLogicProgram tests whether the translation to logic programs is compliant
-// with SHACL core, producing an EARL report of the test findings
-func TestLogicProgram(t *testing.T) {
-	LogicProgram(t)
-}
-
-func LogicProgram(t *testing.T) EARLReport {
-	var tests []string = CoreTests()
-
-	dlv = "bin/dlv"
-
-	endpoint := GetSparqlEndpoint(
-		"http://localhost:7200/repositories/graphdb",
-		"http://localhost:7200/repositories/graphdb/statements",
-		"",
-		"",
-		false,
-		true,
-		"",
-	)
-
-	countPassed := 0
-	countPartial := 0
-
-	var basedir string = "resources/W3_SHACL_Test_Suite_Core"
-
-	earl := EARLReport{
-		validatorName:       decode("https://github.com/cem-okulmus/shawell"),
-		validatorNameString: "shaWell",
-		developer:           decode("https://github.com/cem-okulmus"),
-	}
-
-	earlInfo := "Sparql engine being used: GraphDB 10.3.3"
-
-	for _, testStringCompact := range tests {
-
-		testString := basedir + testStringCompact + ".ttl"
-		fmt.Print("Testing: ", testString, " ... ")
-
-		shaclDoc, err := os.Open(testString)
-		check(err)
-		defer shaclDoc.Close()
-
-		g2 := rdf.NewGraph(_sh)
-
-		err = g2.Parse(shaclDoc, "text/turtle")
-		check(err)
-
-		prefixes = make(map[string]string) // reset
-		GetNameSpace(shaclDoc)
-
-		var VR *ValidationReport
-		var isomorph bool
-		var graphName string
-
-		VR, err = ExtractValidationReport(g2)
-		check(err)
-
-		// fmt.Println("Extracted VR\n", VR)
-
-		basename := filepath.Base(testString)
-		fileName := strings.TrimSuffix(basename, filepath.Ext(basename))
-
-		//ClearData
-
-		err = endpoint.ClearGraph("<" + _sh + fileName + ">")
-		check(err)
-
-		res := endpoint.Insert(g2, "<"+_sh+fileName+">")
-		check(res)
-		graphName = "<" + _sh + fileName + ">"
-		parsedDoc := GetShaclDocument(g2, graphName, endpoint, false)
-		parsedDoc.debug = false
-		activeDoc = &parsedDoc
-
-		config := config{
-			debug:       false,
-			omitVR:      false,
-			vrOutFile:   nil,
-			silent:      true,
-			forceLP:     true, // force logic program translation for all tests
-			onlyLP:      false,
-			onlyQueries: false,
-		}
-
-		actual := answerShacl(endpoint, parsedDoc, nil, config)
-
-		//ClearData
-
-		err = endpoint.ClearGraph("<" + _sh + fileName + ">")
-		check(err)
-
-		result := actual.conforms == VR.conforms
-
-		jena_path := "bin/apache-jena-4.10.0/bin/rdfcompare"
-
-		// Open the files for writing
-		actualFile, err := os.Create("/tmp/actual.ttl")
-		check(err)
-		defer actualFile.Close()
-		_, err = actualFile.WriteString(actual.String())
-		check(err)
-
-		expectedFile, err := os.Create("/tmp/expected.ttl")
-		check(err)
-		defer expectedFile.Close()
-		defer expectedFile.Close()
-		VR.dataGraph = nil
-		VR.shapesGraph = nil
-		VR.testName = nil
-		VR.label = nil
-		_, err = expectedFile.WriteString(VR.String())
-		check(err)
-
-		// check isomorphism
-
-		cmd := exec.Command("/bin/sh", jena_path, "/tmp/actual.ttl", "/tmp/expected.ttl")
-
-		out, err := cmd.Output()
-		check(err)
-
-		outString := string(out)
-
-		isomorph = strings.HasPrefix(outString, "models are equal")
-
-		green := color.New(color.FgGreen)
-		yellow := color.New(color.FgYellow)
-		red := color.New(color.FgRed)
-
-		if !result {
-			t.Error(red.Sprint("For test: ", testString, " did not pass."))
-		}
-		var addText string
-
-		if !result {
-			addText = red.Sprint("Failed")
-			earl.AddTestResult("/core"+testStringCompact, earlInfo, failed)
-		} else if isomorph {
-			addText = green.Sprint("Full")
-			countPassed++
-			earl.AddTestResult("/core"+testStringCompact, earlInfo, passed)
-		} else if result && !isomorph {
-			addText = yellow.Sprint("Partial")
-			countPartial++
-			earl.AddTestResult("/core"+testStringCompact, earlInfo, partial)
-		}
-		fmt.Print("passed; Compliance: ", addText, "\n")
-	}
-
-	fmt.Println("\n\n Partial Tests: ", countPartial, " Passed Tests: ", countPassed)
-
-	fmt.Println("EARL report: \n\n ", earl.String())
-
-	return earl
-}
-
 func TestLPMatchesUnwinding(t *testing.T) {
 	// get earl from unwinding:
 
-	earlUnwind := Compliance(t)
+	earlUnwind := Compliance(t, false)
 
-	earlLP := LogicProgram(t)
+	earlLP := Compliance(t, true)
 
 	green := color.New(color.FgGreen)
 	red := color.New(color.FgRed)

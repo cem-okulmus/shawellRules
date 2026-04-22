@@ -380,7 +380,7 @@ func answerShacl(ep *SparqlEndpoint, parsedDoc ShaclDocument, ruleSet *RuleSet, 
 
 		start = time.Now()
 
-		fmt.Println("Unified LP: ", lp)
+		// fmt.Println("Unified LP: ", lp)
 
 		lpTables = lp.AnswerUnary(debug, false)
 		d = time.Since(start)
