@@ -558,6 +558,12 @@ func TestParseRuleSet_IntegrationTest(t *testing.T) {
 
 	basename := filepath.Base(testString)
 	fileName := strings.TrimSuffix(basename, filepath.Ext(basename))
+
+	//ClearData
+
+	err = endpoint.ClearGraph("<" + _sh + fileName + ">")
+	check(err)
+
 	res := endpoint.Insert(g2, "<"+_sh+fileName+">")
 	check(res)
 	graphName := "<" + _sh + fileName + ">"
@@ -587,6 +593,11 @@ PREFIX ex: <http://datashapes.org/sh/tests/core/complex/personexample.test#>
 	}
 
 	actual := answerShacl(endpoint, parsedDoc, &rs, config)
+
+	//ClearData
+
+	err = endpoint.ClearGraph("<" + _sh + fileName + ">")
+	check(err)
 
 	if !actual.conforms {
 		fmt.Println("The Validation Report: ", actual)
