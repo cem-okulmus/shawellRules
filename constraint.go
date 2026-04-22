@@ -851,6 +851,44 @@ func ExtractValueTypeConstraint(graph *rdf2go.Graph, triple *rdf2go.Triple) (out
 	return out, nil
 }
 
+// dateTimeTZStatus returns a SPARQL condition string for the mixed-timezone case when the
+// constraint value is an xsd:dateTime literal. XSD 1.0 says comparing a dateTime with a timezone
+// against one without is indeterminate, which SHACL treats as a violation. However, some SPARQL
+// engines (e.g. GraphDB) perform UTC-based comparison instead of returning unbound. This extra
+// condition explicitly catches the mixed-timezone case.
+//
+// Returns "" if the constraint value is not an xsd:dateTime literal.
+// Returns a SPARQL expression like `(datatype(obj) = <xsd:dateTime> && TZ(obj) != "")` when
+// the constraint has no timezone (the actual value has a timezone → mixed → violation).
+// Returns a SPARQL expression with `TZ(obj) = ""` when the constraint has a timezone.
+func dateTimeMixedTZFilter(constraintValue rdf2go.Term, obj string) string {
+	lit, ok := constraintValue.(*rdf2go.Literal)
+	if !ok {
+		return ""
+	}
+	if lit.Datatype == nil || lit.Datatype.RawValue() != _xsd+"dateTime" {
+		return ""
+	}
+	// Check whether the constraint literal itself has a timezone.
+	// xsd:dateTime format: YYYY-MM-DDThh:mm:ss[timezone], where timezone is Z, +hh:mm, or -hh:mm.
+	// The date part uses dashes but only before 'T', so any Z/+/- after 'T' is timezone.
+	rawVal := lit.RawValue()
+	tIdx := strings.Index(rawVal, "T")
+	if tIdx < 0 {
+		return ""
+	}
+	timePart := rawVal[tIdx+1:]
+	constraintHasTZ := strings.ContainsAny(timePart, "Z+-")
+
+	xsdDT := "<" + _xsd + "dateTime>"
+	if constraintHasTZ {
+		// Constraint has timezone; actual value without timezone → mixed → violation.
+		return fmt.Sprintf("(datatype(%s) = %s && TZ(%s) = \"\")", obj, xsdDT, obj)
+	}
+	// Constraint has no timezone; actual value with timezone → mixed → violation.
+	return fmt.Sprintf("(datatype(%s) = %s && TZ(%s) != \"\")", obj, xsdDT, obj)
+}
+
 type ValueRange int64
 
 const (
@@ -1020,36 +1058,75 @@ func (v ValueRangeConstraint) SparqlBodyValidation(obj string, path PropertyPath
 		b4 = fmt.Sprint("BIND ((", obj, ") > (", v.value, ") AS ?IsNum", v.id, " ).\n")
 	}
 
+	// Extra condition for XSD dateTime mixed-timezone comparisons (constraint vs actual value
+	// where exactly one side has a timezone). XSD 1.0 says such comparisons are indeterminate,
+	// which SHACL treats as a violation. Some SPARQL engines (e.g. GraphDB) use UTC-based
+	// comparison instead of returning unbound, so we add an explicit check.
+	mixedTZPath := dateTimeMixedTZFilter(v.value, uniqObj)
+	mixedTZNode := dateTimeMixedTZFilter(v.value, obj)
+
 	switch v.vr {
 	case minExcl: // UNIVERSAL PROPERTY
 		if path != nil {
-			inner := b4 + fmt.Sprint("FILTER ( !BOUND(?IsNum", v.id, ") || ", v.value, " >= ", uniqObj, ") .")
+			filterBody := fmt.Sprint("!BOUND(?IsNum", v.id, ") || ", v.value, " >= ", uniqObj)
+			if mixedTZPath != "" {
+				filterBody += " || " + mixedTZPath
+			}
+			inner := b4 + fmt.Sprint("FILTER ( ", filterBody, ") .")
 			out = fmt.Sprint("?sub ", path.PropertyString(), " ", uniqObj, " . ", inner)
 		} else {
-			out = b4 + fmt.Sprint("FILTER ( !BOUND(?IsNum", v.id, ") || ", v.value, " >= ", obj, ") .")
+			filterBody := fmt.Sprint("!BOUND(?IsNum", v.id, ") || ", v.value, " >= ", obj)
+			if mixedTZNode != "" {
+				filterBody += " || " + mixedTZNode
+			}
+			out = b4 + fmt.Sprint("FILTER ( ", filterBody, ") .")
 		}
 	case maxExcl: // UNIVERSAL PROPERTY
 		if path != nil {
-			inner := b4 + fmt.Sprint("FILTER ( !BOUND(?IsNum", v.id, ") ||  ", v.value, " <= ", uniqObj, ") .")
+			filterBody := fmt.Sprint("!BOUND(?IsNum", v.id, ") ||  ", v.value, " <= ", uniqObj)
+			if mixedTZPath != "" {
+				filterBody += " || " + mixedTZPath
+			}
+			inner := b4 + fmt.Sprint("FILTER ( ", filterBody, ") .")
 			out = fmt.Sprint("?sub ", path.PropertyString(), " ", uniqObj, " . ", inner)
 		} else {
-			out = b4 + fmt.Sprint("FILTER ( !BOUND(?IsNum", v.id, ") ||  ", v.value, " <= ", obj, ") .")
+			filterBody := fmt.Sprint("!BOUND(?IsNum", v.id, ") ||  ", v.value, " <= ", obj)
+			if mixedTZNode != "" {
+				filterBody += " || " + mixedTZNode
+			}
+			out = b4 + fmt.Sprint("FILTER ( ", filterBody, ") .")
 		}
 	case minIncl: // UNIVERSAL PROPERTY
 		if path != nil {
-			inner := b4 + fmt.Sprint("FILTER ( !BOUND(?IsNum", v.id, ") ||  ", v.value, " > ", uniqObj, ") .")
+			filterBody := fmt.Sprint("!BOUND(?IsNum", v.id, ") ||  ", v.value, " > ", uniqObj)
+			if mixedTZPath != "" {
+				filterBody += " || " + mixedTZPath
+			}
+			inner := b4 + fmt.Sprint("FILTER ( ", filterBody, ") .")
 			out = fmt.Sprint("?sub ", path.PropertyString(), " ", uniqObj, " . ", inner)
 		} else {
-			out = b4 + fmt.Sprint("FILTER ( !BOUND(?IsNum", v.id, ") ||   ", v.value, " > ", obj, ") .")
+			filterBody := fmt.Sprint("!BOUND(?IsNum", v.id, ") ||   ", v.value, " > ", obj)
+			if mixedTZNode != "" {
+				filterBody += " || " + mixedTZNode
+			}
+			out = b4 + fmt.Sprint("FILTER ( ", filterBody, ") .")
 		}
 
 	case maxIncl: // UNIVERSAL PROPERTY
 
 		if path != nil {
-			inner := b4 + fmt.Sprint("FILTER ( !BOUND(?IsNum", v.id, ") ||  ", v.value, " < ", uniqObj, ") .")
+			filterBody := fmt.Sprint("!BOUND(?IsNum", v.id, ") ||  ", v.value, " < ", uniqObj)
+			if mixedTZPath != "" {
+				filterBody += " || " + mixedTZPath
+			}
+			inner := b4 + fmt.Sprint("FILTER ( ", filterBody, ") .")
 			out = fmt.Sprint("?sub ", path.PropertyString(), " ", uniqObj, " . ", inner)
 		} else {
-			out = b4 + fmt.Sprint("FILTER ( !BOUND(?IsNum", v.id, ") ||  ", v.value, " < ", obj, ") .")
+			filterBody := fmt.Sprint("!BOUND(?IsNum", v.id, ") ||  ", v.value, " < ", obj)
+			if mixedTZNode != "" {
+				filterBody += " || " + mixedTZNode
+			}
+			out = b4 + fmt.Sprint("FILTER ( ", filterBody, ") .")
 		}
 	}
 

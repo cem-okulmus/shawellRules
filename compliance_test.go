@@ -281,6 +281,11 @@ func Compliance(t *testing.T) EARLReport {
 
 		basename := filepath.Base(testString)
 		fileName := strings.TrimSuffix(basename, filepath.Ext(basename))
+
+		//ClearData
+
+		err = endpoint.ClearGraph("<" + _sh + fileName + ">")
+		check(err)
 		res := endpoint.Insert(g2, "<"+_sh+fileName+">")
 		check(res)
 		graphName = "<" + _sh + fileName + ">"
@@ -300,6 +305,11 @@ func Compliance(t *testing.T) EARLReport {
 		}
 
 		actual := answerShacl(endpoint, parsedDoc, nil, config)
+
+		//ClearData
+
+		err = endpoint.ClearGraph("<" + _sh + fileName + ">")
+		check(err)
 
 		result := actual.conforms == VR.conforms
 
@@ -424,6 +434,12 @@ func LogicProgram(t *testing.T) EARLReport {
 
 		basename := filepath.Base(testString)
 		fileName := strings.TrimSuffix(basename, filepath.Ext(basename))
+
+		//ClearData
+
+		err = endpoint.ClearGraph("<" + _sh + fileName + ">")
+		check(err)
+
 		res := endpoint.Insert(g2, "<"+_sh+fileName+">")
 		check(res)
 		graphName = "<" + _sh + fileName + ">"
@@ -436,12 +452,17 @@ func LogicProgram(t *testing.T) EARLReport {
 			omitVR:      false,
 			vrOutFile:   nil,
 			silent:      true,
-			forceLP:     false, // force logic program translation for all tests
+			forceLP:     true, // force logic program translation for all tests
 			onlyLP:      false,
 			onlyQueries: false,
 		}
 
 		actual := answerShacl(endpoint, parsedDoc, nil, config)
+
+		//ClearData
+
+		err = endpoint.ClearGraph("<" + _sh + fileName + ">")
+		check(err)
 
 		result := actual.conforms == VR.conforms
 
@@ -469,8 +490,8 @@ func LogicProgram(t *testing.T) EARLReport {
 
 		cmd := exec.Command("/bin/sh", jena_path, "/tmp/actual.ttl", "/tmp/expected.ttl")
 
-		out, _ := cmd.Output()
-		// check(err)
+		out, err := cmd.Output()
+		check(err)
 
 		outString := string(out)
 

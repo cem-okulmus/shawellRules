@@ -97,9 +97,9 @@ func (s *SparqlEndpoint) ClearGraph(fromGraph string) (out error) {
 	}
 
 	if s.updateEndpoint {
-		out = s.repoUpdate.Update(fmt.Sprint("CLEAR GRAPH ", fromGraph))
+		out = s.repoUpdate.Update(fmt.Sprintf("DROP GRAPH %s", fromGraph))
 	} else {
-		_, out = s.repo.Query(fmt.Sprint("CLEAR GRAPH ", fromGraph))
+		_, out = s.repo.Query(fmt.Sprintf("DROP GRAPH %s", fromGraph))
 	}
 
 	return out
