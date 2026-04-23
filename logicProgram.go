@@ -134,13 +134,13 @@ const (
 )
 
 type DLVAnswer struct {
-	Negation  string   ` @"-"? `
-	Predicate string   ` @(Number|Ident|String) `
-	Constant  []string `"(" [ @(Number|Ident|String) { "," @(Number|Ident|String) } ] ")"`
+	Negation  string   `parser:" @\"-\"? "`
+	Predicate string   `parser:" @(Number|Ident|String) "`
+	Constant  []string `parser:"\"(\" [ @(Number|Ident|String) { \",\" @(Number|Ident|String) } ] \")\""`
 }
 
 type DLVOutput struct {
-	Answers []DLVAnswer ` "True:" "{" ( @@ ","?)* "}" (String|Ident|Number|Punct) "{" (Number|Ident|String|Punct|"("|")"|","|" ")*  "}" `
+	Answers []DLVAnswer `parser:" \"True:\" \"{\" ( @@ \",\"?)* \"}\" (String|Ident|Number|Punct) \"{\" (Number|Ident|String|Punct|\"(\"|\")\"|\",\"|\" \")*  \"}\" "`
 }
 
 // ToTablesUnary converts a DLV output in its standard format to a slice of result tables.

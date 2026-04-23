@@ -368,13 +368,13 @@ var rlRuleSetParser = participle.MustBuild(
 )
 
 type rlTerm struct {
-	Var    *string `  @Var`
-	IRIRef *string `| @IRIRef`
-	PName  *string `| @PName`
-	String *string `| @String`
-	Number *string `| @Number`
-	Bool   *string `| @Bool`
-	Ident  *string `| @Ident`
+	Var    *string `parser:"  @Var"`
+	IRIRef *string `parser:"| @IRIRef"`
+	PName  *string `parser:"| @PName"`
+	String *string `parser:"| @String"`
+	Number *string `parser:"| @Number"`
+	Bool   *string `parser:"| @Bool"`
+	Ident  *string `parser:"| @Ident"`
 }
 
 func (t *rlTerm) toRuleTerm() RuleTerm {
@@ -397,9 +397,9 @@ func (t *rlTerm) toRuleTerm() RuleTerm {
 }
 
 type rlFunctor struct {
-	IRIRef *string `  @IRIRef`
-	PName  *string `| @PName`
-	Ident  *string `| @Ident`
+	IRIRef *string `parser:"  @IRIRef"`
+	PName  *string `parser:"| @PName"`
+	Ident  *string `parser:"| @Ident"`
 }
 
 func (f *rlFunctor) toRuleTerm() RuleTerm {
@@ -414,26 +414,26 @@ func (f *rlFunctor) toRuleTerm() RuleTerm {
 }
 
 type rlParenTripleAtom struct {
-	Subject   *rlTerm `"(" @@`
-	Predicate *rlTerm `@@`
-	Object    *rlTerm `@@ ")"`
+	Subject   *rlTerm `parser:"\"(\" @@"`
+	Predicate *rlTerm `parser:"@@"`
+	Object    *rlTerm `parser:"@@ \")\""`
 }
 
 type rlBareTripleAtom struct {
-	Subject   *rlTerm `@@`
-	Predicate *rlTerm `@@`
-	Object    *rlTerm `@@`
+	Subject   *rlTerm `parser:"@@"`
+	Predicate *rlTerm `parser:"@@"`
+	Object    *rlTerm `parser:"@@"`
 }
 
 type rlGeneralAtom struct {
-	Functor *rlFunctor `@@ "("`
-	Args    []*rlTerm  `[ @@ { "," @@ } ] ")"`
+	Functor *rlFunctor `parser:"@@ \"(\""`
+	Args    []*rlTerm  `parser:"[ @@ { \",\" @@ } ] \")\""`
 }
 
 type rlAtomAST struct {
-	ParenTriple *rlParenTripleAtom `  @@`
-	General     *rlGeneralAtom     `| @@`
-	BareTriple  *rlBareTripleAtom  `| @@`
+	ParenTriple *rlParenTripleAtom `parser:"  @@"`
+	General     *rlGeneralAtom     `parser:"| @@"`
+	BareTriple  *rlBareTripleAtom  `parser:"| @@"`
 }
 
 func (a *rlAtomAST) toRuleAtom() RuleAtom {
@@ -466,13 +466,13 @@ func (a *rlAtomAST) toRuleAtom() RuleAtom {
 }
 
 type rlNegation struct {
-	Keyword string       `@Not "{"`
-	Atoms   []*rlAtomAST `[ @@ { "," @@ } ] "}"`
+	Keyword string       `parser:"@Not \"{\""`
+	Atoms   []*rlAtomAST `parser:"[ @@ { \",\" @@ } ] \"}\""`
 }
 
 type rlBodyAST struct {
-	Atoms    []*rlAtomAST ` [ @@ { "," @@ } ]`
-	Negation *rlNegation  `("," @@)?`
+	Atoms    []*rlAtomAST `parser:" [ @@ { \",\" @@ } ]"`
+	Negation *rlNegation  `parser:"(\",\" @@)?"`
 }
 
 func (b *rlBodyAST) toBodyElement() RuleBody {
@@ -492,13 +492,13 @@ func (b *rlBodyAST) toBodyElement() RuleBody {
 }
 
 type rlRuleTail struct {
-	Arrow string     `@Arrow`
-	Body  *rlBodyAST ` @@ `
+	Arrow string     `parser:"@Arrow"`
+	Body  *rlBodyAST `parser:" @@ "`
 }
 
 type rlRuleAST struct {
-	Head *rlAtomAST  `@@`
-	Tail *rlRuleTail `[ @@ ] "."`
+	Head *rlAtomAST  `parser:"@@"`
+	Tail *rlRuleTail `parser:"[ @@ ] \".\""`
 }
 
 func (r *rlRuleAST) toRule() Rule {
@@ -511,9 +511,9 @@ func (r *rlRuleAST) toRule() Rule {
 }
 
 type rlPrefixDecl struct {
-	Keyword string `@Prefix`
-	Name    string `@PName`
-	IRI     string `@IRIRef`
+	Keyword string `parser:"@Prefix"`
+	Name    string `parser:"@PName"`
+	IRI     string `parser:"@IRIRef"`
 }
 
 func (p *rlPrefixDecl) toPrefixMapping() (string, string, error) {
@@ -524,12 +524,12 @@ func (p *rlPrefixDecl) toPrefixMapping() (string, string, error) {
 }
 
 type rlStatement struct {
-	Prefix *rlPrefixDecl `  @@`
-	Rule   *rlRuleAST    `| @@`
+	Prefix *rlPrefixDecl `parser:"  @@"`
+	Rule   *rlRuleAST    `parser:"| @@"`
 }
 
 type rlRuleSetAST struct {
-	Statements []*rlStatement `@@*`
+	Statements []*rlStatement `parser:"@@*"`
 }
 
 // ParseRule parses a single inference rule from text.
