@@ -219,16 +219,18 @@ var QueryStore []string
 
 // getConsequences compiles a given SHACL rule set into a logic program, executes it against the SPARQL endpoint
 // and collects the resulting consequences as RDF triples in a graph.
+//
 // Parameters:
 //   - ruleSet: the set of SHACL rules to compile and execute
 //   - ep: the SPARQL endpoint to query for data during rule execution
 //   - parsedDoc: the parsed SHACL document, used for context during compilation
 //   - debug: flag to enable debug output
 //   - silent: flag to suppress output
+//   - shapeNames: a set of shape decorations derived by an earlier pass of SHACL evaluation
 //
 // Returns a graph containing the RDF triples that are consequences of applying the rules.
-func getConsequences(ruleSet *RuleSet, ep *SparqlEndpoint, parsedDoc ShaclDocument, debug, silent bool) (consequences *rdf.Graph) {
-	ruleLP, tripleHeadPredicates := ruleSet.CompileIntoLP(ep)
+func getConsequences(ruleSet *RuleSet, ep *SparqlEndpoint, parsedDoc ShaclDocument, debug, silent bool, shapeNames []Table[rdf.Term]) (consequences *rdf.Graph) {
+	ruleLP, tripleHeadPredicates := ruleSet.CompileIntoLP(ep, shapeNames)
 
 	if !silent && debug {
 		fmt.Println("Produced LP from rule set: ", ruleLP)
@@ -325,7 +327,7 @@ func answerShacl(ep *SparqlEndpoint, parsedDoc ShaclDocument, ruleSet *RuleSet, 
 			fmt.Println("Compiling SHACL Rule Set into logic program ...")
 		}
 
-		consequences := getConsequences(ruleSet, ep, parsedDoc, debug, silent)
+		consequences := getConsequences(ruleSet, ep, parsedDoc, debug, silent, []Table[rdf.Term]{})
 
 		if consequences.Len() > 0 {
 			if !silent && debug {
@@ -363,28 +365,51 @@ func answerShacl(ep *SparqlEndpoint, parsedDoc ShaclDocument, ruleSet *RuleSet, 
 			fmt.Println("Recursive document parsed, tranforming to LP and sending off to DLV.")
 		}
 
-		start := time.Now()
-		lp = parsedDoc.GetAllLPs()
-		d := time.Since(start)
-		msec := d.Seconds() * float64(time.Second/time.Millisecond)
-		c.times = append(c.times, labelTime{time: msec, label: "Logic Program generation"})
+		allAnswersComputed := false
 
-		if debug || onlyLP {
-			fmt.Print("The produced Logic Program:  \n\n")
-			fmt.Println(abbr(lp.String()))
-			if onlyLP {
-				return nil
+		for !allAnswersComputed {
+
+			start := time.Now()
+			lp = parsedDoc.GetAllLPs()
+			d := time.Since(start)
+			msec := d.Seconds() * float64(time.Second/time.Millisecond)
+			c.times = append(c.times, labelTime{time: msec, label: "Logic Program generation"})
+
+			if debug || onlyLP {
+				fmt.Print("The produced Logic Program:  \n\n")
+				fmt.Println(abbr(lp.String()))
+				if onlyLP {
+					return nil
+				}
 			}
+
+			start = time.Now()
+			// fmt.Println("Unified LP: ", lp)
+			lpTables = lp.AnswerUnary(debug, false)
+			d = time.Since(start)
+			msec = d.Seconds() * float64(time.Second/time.Millisecond)
+			c.times = append(c.times, labelTime{time: msec, label: "DLV solving"})
+
+			// running the program again
+			{
+				if !silent && debug {
+					fmt.Println("Compiling SHACL Rule Set into logic program ... again ...")
+				}
+
+				consequences := getConsequences(ruleSet, ep, parsedDoc, debug, silent, lpTables)
+
+				if consequences.Len() > 0 {
+					if !silent && debug {
+						fmt.Println("Inserting triples derived from rules into the endpoint: \n", consequences)
+					}
+					res := ep.Insert(consequences, parsedDoc.fromGraph)
+					check(res)
+				} else {
+					allAnswersComputed = true // leave the loop once program can do no more
+				}
+			}
+
 		}
-
-		start = time.Now()
-
-		// fmt.Println("Unified LP: ", lp)
-
-		lpTables = lp.AnswerUnary(debug, false)
-		d = time.Since(start)
-		msec = d.Seconds() * float64(time.Second/time.Millisecond)
-		c.times = append(c.times, labelTime{time: msec, label: "DLV solving"})
 
 		err := parsedDoc.AdoptLPAnswers(lpTables)
 		check(err)
@@ -552,6 +577,9 @@ func main() {
 	endpointAddress := flagSet.String("endpoint", "", "The URL to a SPARQL endpoint.")
 	endpointUpdateAddress := flagSet.String("endpointUpdate", "",
 		"The URL to a SPARQL endpoint used for updating the data.")
+	useLocal := flagSet.Bool("local", false,
+		"Start a local in-memory Oxigraph SPARQL server instead of connecting to an external endpoint. "+
+			"Requires -dataIncluded. The oxigraph binary must be in PATH or bin/oxigraph.")
 	shaclDocPath := flagSet.String("shaclDoc", "", "The file path to a SHACL document.")
 	dlvLoc := flagSet.String("dlv", "bin/dlv",
 		"The location of the DLV binary used to evaluate recursive SHACL.")
@@ -580,9 +608,14 @@ func main() {
 
 	flagSet.Parse(os.Args[1:])
 
-	if *endpointAddress == "" || *shaclDocPath == "" {
+	if (*endpointAddress == "" && !*useLocal) || *shaclDocPath == "" {
 		fmt.Println("Input args: " + strings.Join(os.Args, " "))
 		flagSet.Usage()
+		os.Exit(-1)
+	}
+
+	if *useLocal && !*dataIncluded {
+		fmt.Println("Error: -local requires -dataIncluded (the data must be in the SHACL document)")
 		os.Exit(-1)
 	}
 
@@ -614,15 +647,23 @@ func main() {
 
 	// fmt.Println("Parsed Graph: ", g2)
 
-	endpoint := GetSparqlEndpoint(
-		*endpointAddress,
-		*endpointUpdateAddress,
-		*username,
-		*password,
-		*debug,
-		usingUpdateEndpoint,
-		"",
-	)
+	var endpoint *SparqlEndpoint
+	if *useLocal {
+		var oxiCleanup func()
+		endpoint, oxiCleanup, err = StartOxigraph(*debug)
+		check(err)
+		defer oxiCleanup()
+	} else {
+		endpoint = GetSparqlEndpoint(
+			*endpointAddress,
+			*endpointUpdateAddress,
+			*username,
+			*password,
+			*debug,
+			usingUpdateEndpoint,
+			"",
+		)
+	}
 
 	// Test Query routine
 	if *poseQuery != "" {

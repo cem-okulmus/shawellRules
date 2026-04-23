@@ -4,18 +4,21 @@
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 
 ex:e1
+  rdf:type ex:GoodStudent ;
   ex:student ex:alice ;
   ex:course ex:cs101 ;
   ex:grade 'passed' ;
 .
 
 ex:e2
+  rdf:type ex:PersonA ;
   ex:student ex:alice ;
   ex:course ex:db301 ;
   ex:grade 'passed' ;
 .
 
 ex:e3
+  rdf:type ex:PersonA ;
   ex:student ex:bob ;
   ex:course ex:cs101 ;
   ex:grade 'failed' ;
@@ -27,17 +30,20 @@ ex:e4
   ex:grade 'passed' ;
 .
 
-ex:GoodGrade
-  rdf:type sh:NodeShape ;
+ex:GoodStudent
+  rdf:type sh:NodeShape ;  
+  sh:targetClass ex:PersonA ;
   sh:property [
 	sh:path ex:course;
 	sh:class ex:PassedCourse;
-  ].
+  ] ;
+  .
 
 
 ex:GoodGrade
   rdf:type sh:NodeShape ;
-  sh:or (ex:GoodGrade1 ex:GoodGrade2).
+  sh:or (ex:GoodGrade1 ex:GoodGrade2);
+  .
 
 ex:GoodGrade1
   rdf:type sh:NodeShape ;
@@ -54,7 +60,8 @@ ex:GoodGrade1
   sh:qualifiedValueShape [
   		sh:hasValue 'passed';
   	];
-   ] .
+   ]; 
+  .
 
 ex:GoodGrade2
   rdf:type sh:NodeShape ;
@@ -71,4 +78,5 @@ ex:GoodGrade2
   sh:qualifiedValueShape [
   		sh:hasValue 'passed';
   	];
-   ] .
+   ] ;
+  .

@@ -45,6 +45,7 @@ import (
 
 	"github.com/alecthomas/participle"
 	"github.com/alecthomas/participle/lexer"
+	rdf "github.com/cem-okulmus/rdf2go-1"
 )
 
 // ──────────────────────────────────────────────────────────────────────────────
@@ -287,7 +288,9 @@ func (r RuleAtom) serialise(prefix map[string]string) string {
 }
 
 // CompileIntoLP transforms a SHACLRuleSet into a logic program ready for serialisation and execution.
-func (rs RuleSet) CompileIntoLP(ep *SparqlEndpoint) (lp serialisedProgram, tripleHeadPredicates map[string]struct{}) {
+// Also supports taking as input a set of SHACL decoration from a previous run of SHACL evaluation, to make
+// available to the program during its next evaluation
+func (rs RuleSet) CompileIntoLP(ep *SparqlEndpoint, shapeNames []Table[rdf.Term]) (lp serialisedProgram, tripleHeadPredicates map[string]struct{}) {
 
 	triplePredicates := make(map[string]struct{}) // set of all predicate names appearing in any triple atom in rule body
 
@@ -314,6 +317,7 @@ func (rs RuleSet) CompileIntoLP(ep *SparqlEndpoint) (lp serialisedProgram, tripl
 	for predicateName := range triplePredicates {
 
 		sparqlQuery := ruleAtomToSPAQRL(predicateName)
+		sparqlQuery.graph = ep.GetGraph()
 		results := ep.QueryFlat(sparqlQuery)
 
 		// fmt.Println("len of results ", results.Len())
@@ -328,7 +332,26 @@ func (rs RuleSet) CompileIntoLP(ep *SparqlEndpoint) (lp serialisedProgram, tripl
 
 	}
 
-	// for each rule in the ruleSet, produce one serialised rule
+	//add all decorated shapeNames from rdf Table.
+	// Each table has arity 1, with header being the name of the shape in question and the rows the terms it applies to
+	for _, t := range shapeNames {
+		header := t.GetHeader()
+		if len(header) == 0 {
+			continue
+		}
+		predicate := rewrite(rdf.Resource{URI: header[0]})
+		for row := range t.IterRows() {
+			if len(row) == 0 {
+				continue
+			}
+			fact := serialisedRule{
+				head: fmt.Sprintf("%s(%s)", predicate, rewrite(row[0])),
+			}
+			lp.rules = append(lp.rules, fact)
+		}
+	}
+
+// for each rule in the ruleSet, produce one serialised rule
 	for _, r := range rs.Rules {
 		var bodyParts []string
 		for _, b := range r.Body.Atoms {

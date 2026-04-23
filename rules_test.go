@@ -526,9 +526,7 @@ PREFIX ex: <http://example.com/>
 	}
 }
 
-// Aims to test a RuleSet functionality in a actual run of shawell, with
-// an RDF graph as input, in addition the RuleSet
-func TestParseRuleSet_IntegrationTest(t *testing.T) {
+func GeneralRulesTests(t *testing.T, debug bool, testInputGraph, testInputRules string) *ValidationReport {
 
 	dlv = "bin/dlv"
 
@@ -537,13 +535,10 @@ func TestParseRuleSet_IntegrationTest(t *testing.T) {
 		"http://localhost:7200/repositories/graphdb/statements",
 		"",
 		"",
-		false,
+		true,
 		true,
 		"",
 	)
-
-	testInputGraph := "resources/simple_SHACL_rules_tests" + "/simple_test" + ".ttl"
-	testInputRules := "resources/simple_SHACL_rules_tests" + "/simple_test" + ".lp"
 
 	shaclDoc, err := os.Open(testInputGraph)
 	check(err)
@@ -582,21 +577,47 @@ func TestParseRuleSet_IntegrationTest(t *testing.T) {
 	}
 
 	config := config{
-		debug:       false,
+		debug:       debug,
 		omitVR:      false,
 		vrOutFile:   nil,
-		silent:      true,
+		silent:      false,
 		forceLP:     true, // force logic program translation for all tests
 		onlyLP:      false,
 		onlyQueries: false,
 	}
 
-	actual := answerShacl(endpoint, parsedDoc, &rs, config)
-
 	//ClearData, cleaning up after ourselves
 
 	err = endpoint.ClearGraph("<" + _sh + fileName + ">")
 	check(err)
+
+	return answerShacl(endpoint, parsedDoc, &rs, config)
+
+}
+
+// Aims to test a RuleSet functionality in a actual run of shawell, with
+// an RDF graph as input, in addition the RuleSet
+func TestParseRuleSet_IntegrationTest(t *testing.T) {
+
+	testInputGraph := "resources/simple_SHACL_rules_tests" + "/simple_test" + ".ttl"
+	testInputRules := "resources/simple_SHACL_rules_tests" + "/simple_test" + ".lp"
+
+	actual := GeneralRulesTests(t, false, testInputGraph, testInputRules)
+
+	if !actual.conforms {
+		fmt.Println("The Validation Report: ", actual)
+		t.Fatal("Expected SHACL Rules instances to validate, but validation failed")
+	}
+}
+
+// Aims to test a RuleSet functionality in a actual run of shawell, with
+// an RDF graph as input, in addition the RuleSet
+func TestParseRuleSet_IntegrationTest2(t *testing.T) {
+
+	testInputGraph := "resources/simple_SHACL_rules_tests" + "/grades_test" + ".ttl"
+	testInputRules := "resources/simple_SHACL_rules_tests" + "/grades_test" + ".lp"
+
+	actual := GeneralRulesTests(t, true, testInputGraph, testInputRules)
 
 	if !actual.conforms {
 		fmt.Println("The Validation Report: ", actual)

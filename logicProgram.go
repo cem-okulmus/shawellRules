@@ -36,7 +36,7 @@ func rewrite(term rdf.Term) string {
 	}
 
 	var prefix string
-	switch term.(type) {
+	switch v := term.(type) {
 	case rdf.Resource:
 		prefix = "iri" // these must be lower-case, since they are constants (in DLV syntax)!
 	case rdf.BlankNode:
@@ -44,7 +44,7 @@ func rewrite(term rdf.Term) string {
 	case rdf.Literal:
 		prefix = "literal"
 	default:
-		// 	fmt.Println("Type of term is: ", v)
+		fmt.Println("Type of term is: ", v)
 		log.Panicln("Unknown type of rdf.Term.")
 		// 	prefix = "Xerm"
 	}

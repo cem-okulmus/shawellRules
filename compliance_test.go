@@ -230,12 +230,20 @@ func TestLogicProgram(t *testing.T) {
 	Compliance(t, true)
 }
 
-func Compliance(t *testing.T, forceLP bool) EARLReport {
-	var tests []string = CoreTests()
+// TestComplianceOxigraph runs the SHACL Test Suite Core using a local Oxigraph instance.
+func TestComplianceOxigraph(t *testing.T) {
+	ComplianceOxigraph(t, false)
+}
 
+// TestLogicProgramOxigraph tests the LP translation for compliance using a local Oxigraph instance.
+func TestLogicProgramOxigraph(t *testing.T) {
+	ComplianceOxigraph(t, true)
+}
+
+func Compliance(t *testing.T, forceLP bool) EARLReport {
 	dlv = "bin/dlv"
 
-	endpoint := GetSparqlEndpoint(
+	ep := GetSparqlEndpoint(
 		"http://localhost:7200/repositories/graphdb",
 		"http://localhost:7200/repositories/graphdb/statements",
 		"",
@@ -244,6 +252,25 @@ func Compliance(t *testing.T, forceLP bool) EARLReport {
 		true,
 		"",
 	)
+
+	return ComplianceWithEndpoint(t, forceLP, ep, "Sparql engine being used: GraphDB 10.3.3")
+}
+
+func ComplianceOxigraph(t *testing.T, forceLP bool) EARLReport {
+	dlv = "bin/dlv"
+
+	ep, cleanup, err := StartOxigraph(false)
+	if err != nil {
+		t.Skip("oxigraph not available:", err)
+		return EARLReport{}
+	}
+	defer cleanup()
+
+	return ComplianceWithEndpoint(t, forceLP, ep, "Sparql engine being used: Oxigraph")
+}
+
+func ComplianceWithEndpoint(t *testing.T, forceLP bool, ep *SparqlEndpoint, earlInfo string) EARLReport {
+	var tests []string = CoreTests()
 
 	countPassed := 0
 	countPartial := 0
@@ -255,8 +282,6 @@ func Compliance(t *testing.T, forceLP bool) EARLReport {
 		validatorNameString: "shaWellRules",
 		developer:           decode("https://github.com/cem-okulmus"),
 	}
-
-	earlInfo := "Sparql engine being used: GraphDB 10.3.3"
 
 	for _, testStringCompact := range tests {
 
@@ -289,13 +314,13 @@ func Compliance(t *testing.T, forceLP bool) EARLReport {
 
 		//ClearData
 
-		err = endpoint.ClearGraph("<" + _sh + fileName + ">")
+		err = ep.ClearGraph("<" + _sh + fileName + ">")
 		check(err)
 
-		res := endpoint.Insert(g2, "<"+_sh+fileName+">")
+		res := ep.Insert(g2, "<"+_sh+fileName+">")
 		check(res)
 		graphName = "<" + _sh + fileName + ">"
-		parsedDoc := GetShaclDocument(g2, graphName, endpoint, false)
+		parsedDoc := GetShaclDocument(g2, graphName, ep, false)
 		parsedDoc.debug = false
 		activeDoc = &parsedDoc
 
@@ -309,11 +334,11 @@ func Compliance(t *testing.T, forceLP bool) EARLReport {
 			onlyQueries: false,
 		}
 
-		actual := answerShacl(endpoint, parsedDoc, nil, config)
+		actual := answerShacl(ep, parsedDoc, nil, config)
 
 		//ClearData
 
-		err = endpoint.ClearGraph("<" + _sh + fileName + ">")
+		err = ep.ClearGraph("<" + _sh + fileName + ">")
 		check(err)
 
 		result := actual.conforms == VR.conforms
