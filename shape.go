@@ -17,8 +17,8 @@ type Shape interface {
 	ToSparql(fromGraph string, target SparqlQueryFlat) SparqlQuery
 	GetIRI() string
 	GetDeps() []dependency
-	GetTargets() []TargetExpression
-	GetValidationTargets() []TargetExpression
+	GetTargets(bool) []TargetExpression
+	// GetValidationTargets() []TargetExpression
 	AddIndirectTargets([]TargetIndirect, *PropertyPath)
 	IsActive() bool
 	IsBlank() bool
@@ -118,7 +118,7 @@ func (n *NodeShape) GetConstraints(propertyName string, path PropertyPath, obj s
 	if targetsFromParent != nil {
 		targets = *targetsFromParent // include the targets inherited from parent
 	} else {
-		targets = n.GetValidationTargets()
+		targets = n.GetTargets(false)
 	}
 
 	for i := range n.valuetypes {
@@ -207,7 +207,7 @@ func (s ShaclDocument) GetValidationReport(n *NodeShape, ep endpoint) (result bo
 
 	// fmt.Println("Started computing all ValidationTargets")
 
-	targets := n.GetValidationTargets()
+	targets := n.GetTargets(false)
 
 	// fmt.Println("Computed all ValidationTargets")
 
@@ -441,37 +441,36 @@ node:
 	return result, reports
 }
 
-// TODO: unify the GetValidationTargets and GetTargets functions,
-// as they have a lot of overlap in code, and the only difference is that
-// the latter does not exclude indirect targets
+// // GetValidationTargets returns the target nodes for validation, excluding indirect targets.
+// func (n *NodeShape) GetValidationTargets() []TargetExpression {
+// 	var targets []TargetExpression
 
-// GetValidationTargets returns the target nodes for validation, excluding indirect targets.
-func (n *NodeShape) GetValidationTargets() []TargetExpression {
-	var targets []TargetExpression
+// 	// targets = n.target
 
-	for i := range n.target {
-		switch vt := n.target[i].(type) {
-		case TargetIndirect:
-			// skip
-		default:
-			targets = append(targets, vt)
-		}
-	}
-	// targets = n.target
+// 	// handle implicit class targets
+// 	if !n.IsBlank() {
+// 		targets = append(targets, TargetClass{class: decode(n.GetIRI())})
+// 	}
 
-	// handle implicit class targets
-	if !n.IsBlank() {
-		targets = append(targets, TargetClass{class: decode(n.GetIRI())})
-	}
-
-	return targets
-}
+// 	return targets
+// }
 
 // GetTargets returns the explicit target expressions defined on the shape, including indirect targets.
-func (n *NodeShape) GetTargets() []TargetExpression {
+func (n *NodeShape) GetTargets(includeIndirect bool) []TargetExpression {
 	var targets []TargetExpression
 
-	targets = n.target
+	if includeIndirect {
+		targets = n.target
+	} else {
+		for i := range n.target {
+			switch vt := n.target[i].(type) {
+			case TargetIndirect:
+				// skip
+			default:
+				targets = append(targets, vt)
+			}
+		}
+	}
 
 	// handle implicit class targets
 	if !n.IsBlank() {
@@ -690,7 +689,7 @@ func (s ShaclDocument) GetVRProperty(p *PropertyShape, ep endpoint, targetsFromP
 	if targetsFromParent != nil {
 		targets = *targetsFromParent
 	} else {
-		targets = p.GetValidationTargets()
+		targets = p.GetTargets(false)
 	}
 	// fmt.Println("Started computing all ValidationTargets")
 
@@ -1081,11 +1080,13 @@ func (s ShaclDocument) GetVRProperty(p *PropertyShape, ep endpoint, targetsFromP
 	return result, reports
 }
 
-func (p *PropertyShape) GetTargets() []TargetExpression { return p.shape.GetTargets() }
-
-func (p *PropertyShape) GetValidationTargets() []TargetExpression {
-	return p.shape.GetValidationTargets()
+func (p *PropertyShape) GetTargets(includeIndirect bool) []TargetExpression {
+	return p.shape.GetTargets(includeIndirect)
 }
+
+// func (p *PropertyShape) GetValidationTargets() []TargetExpression {
+// 	return p.shape.GetValidationTargets()
+// }
 
 func (p *PropertyShape) IsActive() bool { return p.shape.IsActive() }
 

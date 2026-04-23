@@ -23,8 +23,6 @@ var (
 	reverseMap map[string]string
 )
 
-// TODO extend rewrite to handle RuleTerm (and thus variables)
-
 // rewrite generates a unique term identifier for an RDF term that hasn't been encoded yet.
 // Maintains bidirectional mappings between original terms and their encoded identifiers.
 func rewrite(term rdf.Term) string {
@@ -303,7 +301,7 @@ func (p serialisedProgram) Answer(debug bool, nofacts bool) []Table[rdf.Term] {
 	return parsedDLVOutput.ToTables()
 }
 
-// TODO:  Get rid of the need for the special-case Answer function. #
+// TODO:  Get rid of the need for the special-case Answer function.
 //        Will require rewriting the SHACL LP post-processing stuff
 
 // AnswerUnary sends the logic program to DLV configured for well-founded semantics and returns the computed interpretation.

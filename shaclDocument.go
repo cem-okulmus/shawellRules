@@ -236,7 +236,7 @@ func GetShaclDocument(rdfGraph *rdf.Graph, fromGraph string, ep endpoint, debug 
 
 	// attach indirect Targets (hope this pointer stuff works)
 	for k, v := range out.depMap {
-		tmp := out.shapeNames[k].GetTargets()
+		tmp := out.shapeNames[k].GetTargets(true)
 
 		for _, dep := range v {
 			for _, s := range dep.name {
@@ -548,7 +548,7 @@ func (s *ShaclDocument) AllCondAnswers(ep endpoint) {
 			continue
 		}
 		// if no targets defined for a shape, then skip it (nothing to query, nothing to check)
-		if len(v.GetTargets()) == 0 {
+		if len(v.GetTargets(true)) == 0 {
 			continue
 		}
 
@@ -1085,7 +1085,7 @@ func (s *ShaclDocument) GetTargetShape(name string) (out []SparqlQueryFlat, empt
 		log.Panic(name, " is not a defined node  shape")
 	}
 
-	targets := ns.GetTargets()
+	targets := ns.GetTargets(true)
 
 	out = TargetsToQueries(targets)
 
@@ -1098,7 +1098,7 @@ func (s *ShaclDocument) GetValidTargetShape(name string) (out []SparqlQueryFlat,
 		log.Panic(name, " is not a defined node  shape")
 	}
 
-	targets := ns.GetValidationTargets()
+	targets := ns.GetTargets(false)
 
 	out = TargetsToQueries(targets)
 

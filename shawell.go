@@ -82,7 +82,6 @@ var (
 // It extracts @prefix declarations and stores the mapping between abbreviations and full URIs.
 // Standard RDF namespaces (sh, rdf, rdfs) are set by default.
 func GetNameSpace(file *os.File) {
-	// TODO: make this less crazy and ugly
 
 	// fix standard prefixes
 	prefixes["sh:"] = _sh
