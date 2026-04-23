@@ -1,0 +1,37 @@
+@prefix ex: <http://datashapes.org/sh/tests/core/complex/personexample.test#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+ex:Alice
+  rdf:type ex:PersonA ;
+  ex:ssn "987-65-432A" ;
+.
+ex:Bob
+  rdf:type ex:PersonB ;
+  ex:ssn "123-45-6789" ;
+  ex:t "123-45-6789" ;
+.
+
+ex:PersonShapeA
+  rdf:type sh:NodeShape ;
+  sh:property _:b61064 ;
+  sh:targetClass ex:PersonA ;
+.
+
+ex:PersonShapeB
+  rdf:type sh:NodeShape ;
+  sh:property _:b61065 ;
+  sh:targetClass ex:PersonB ;
+.
+_:b61064
+ sh:path ex:p ;
+ sh:datatype xsd:string ;
+ sh:minCount 1;
+.
+
+_:b61065
+ sh:path ex:p ;
+ sh:datatype xsd:string ;
+ sh:maxCount 0;
+.

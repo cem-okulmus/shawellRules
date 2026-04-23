@@ -542,9 +542,14 @@ func TestParseRuleSet_IntegrationTest(t *testing.T) {
 		"",
 	)
 
-	testString := "resources/simple_SHACL_rules_tests" + "/simple_test" + ".ttl"
+	testInputGraph := "resources/simple_SHACL_rules_tests" + "/simple_test" + ".ttl"
+	testInputRules := "resources/simple_SHACL_rules_tests" + "/simple_test" + ".lp"
 
-	shaclDoc, err := os.Open(testString)
+	shaclDoc, err := os.Open(testInputGraph)
+	check(err)
+	defer shaclDoc.Close()
+
+	shaclRSFile, err := os.ReadFile(testInputRules)
 	check(err)
 	defer shaclDoc.Close()
 
@@ -556,10 +561,10 @@ func TestParseRuleSet_IntegrationTest(t *testing.T) {
 	prefixes = make(map[string]string) // reset
 	GetNameSpace(shaclDoc)
 
-	basename := filepath.Base(testString)
+	basename := filepath.Base(testInputGraph)
 	fileName := strings.TrimSuffix(basename, filepath.Ext(basename))
 
-	//ClearData
+	//ClearData (to be sure the named graph we use is empty)
 
 	err = endpoint.ClearGraph("<" + _sh + fileName + ">")
 	check(err)
@@ -571,13 +576,7 @@ func TestParseRuleSet_IntegrationTest(t *testing.T) {
 	parsedDoc := GetShaclDocument(g2, graphName, endpoint, false)
 	parsedDoc.debug = false
 
-	input := `
-PREFIX ex: <http://datashapes.org/sh/tests/core/complex/personexample.test#> 
-
-(?x ex:p ?y) :- (?x ex:ssn ?y), NOT { (?x ex:t ?y) } .
-`
-
-	rs, err := ParseRuleSet(input)
+	rs, err := ParseRuleSet(string(shaclRSFile))
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -594,7 +593,7 @@ PREFIX ex: <http://datashapes.org/sh/tests/core/complex/personexample.test#>
 
 	actual := answerShacl(endpoint, parsedDoc, &rs, config)
 
-	//ClearData
+	//ClearData, cleaning up after ourselves
 
 	err = endpoint.ClearGraph("<" + _sh + fileName + ">")
 	check(err)
