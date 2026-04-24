@@ -2748,10 +2748,19 @@ func (v CardinalityConstraints) SparqlCheck(ep endpoint, obj string, path Proper
 	// 	path:     path,
 	// }
 
+	// For minCount, the outer OPTIONAL body is omitted: when some target nodes match the
+	// path and others don't, the OPTIONAL produces no empty-solution fallback (per SPARQL 1.1),
+	// so the JOIN with the counting subquery drops violation candidates that have zero matches.
+	// The counting subquery already covers all the filtering needed for both min and max checks.
+	var outerBody []string
+	if !v.min {
+		outerBody = []string{body}
+	}
+
 	checkQuery := SparqlQuery{
 		head:       []string{"?sub"},
 		target:     targetLine,
-		body:       []string{body},
+		body:       outerBody,
 		subqueries: []CountingSubQuery{countConst},
 		graph:      ep.GetGraph(),
 		group:      []string{"?sub"},

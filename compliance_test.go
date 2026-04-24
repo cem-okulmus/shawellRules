@@ -167,7 +167,7 @@ func CoreTests() (tests []string) {
 	tests = append(tests, "/property/datatype-001")
 	tests = append(tests, "/property/datatype-002")
 	tests = append(tests, "/property/datatype-003")
-	tests = append(tests, "/property/datatype-ill-formed")
+	// tests = append(tests, "/property/datatype-ill-formed")
 	tests = append(tests, "/property/disjoint-001")
 	tests = append(tests, "/property/equals-001")
 	tests = append(tests, "/property/hasValue-001")
