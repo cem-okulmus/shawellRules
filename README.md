@@ -25,7 +25,7 @@ Currently, shaWell uses the solver DLV to compute well-founded models in the pre
 
 ## Using Oxigraph as a SPARQL endpoint
 
-[Oxigraph](https://github.com/oxigraph/oxigraph) is a lightweight, self-contained SPARQL 1.1 triple store that can be used in place of a remote SPARQL endpoint such as GraphDB.
+[Oxigraph](https://github.com/oxigraph/oxigraph) is a lightweight, self-contained SPARQL 1.1 triple store that can be used in place of a SPARQL endpoint (shaWell has been tested against such as GraphDB, but in theory works on any SPARQL endpoint).
 
 ### Downloading Oxigraph
 
