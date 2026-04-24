@@ -14,69 +14,69 @@ ex:e2
   rdf:type ex:PersonA ;
   ex:student ex:alice ;
   ex:course ex:db301 ;
-  ex:grade 'passed' ;
+  ex:grade "passed" ;
 .
 
 ex:e3
   rdf:type ex:PersonA ;
   ex:student ex:bob ;
   ex:course ex:cs101 ;
-  ex:grade 'failed' ;
+  ex:grade "failed" ;
 .
 
 ex:e4
   ex:student ex:bob ;
   ex:course ex:db301 ;
-  ex:grade 'passed' ;
+  ex:grade "passed" ;
 .
 
 ex:GoodStudent
   rdf:type sh:NodeShape ;  
   sh:targetClass ex:PersonA ;
   sh:property [
-	sh:path ex:course;
-	sh:class ex:PassedCourse;
+	  sh:path ex:course;
+	  sh:class ex:PassedCourse;
   ] ;
   .
 
 
-ex:GoodGrade
-  rdf:type sh:NodeShape ;
-  sh:or (ex:GoodGrade1 ex:GoodGrade2);
-  .
+#ex:GoodGrade
+#  rdf:type sh:NodeShape ;
+#  sh:or (ex:GoodGrade1 ex:GoodGrade2);
+#  .
 
-ex:GoodGrade1
-  rdf:type sh:NodeShape ;
-  sh:property [
-  sh:path ex:grade ;
-  sh:qualifiedMaxCount 1 ;
-  sh:qualifiedValueShape [
-  		sh:hasValue 'failed';
-  	];
-  ]; 
-  sh:property [
-  sh:path ex:grade ;
-  sh:qualifiedMinCount 1 ;
-  sh:qualifiedValueShape [
-  		sh:hasValue 'passed';
-  	];
-   ]; 
-  .
+#ex:GoodGrade1
+#  rdf:type sh:NodeShape ;
+#  sh:property [
+#  sh:path ex:grade ;
+#  sh:qualifiedMaxCount 0 ;
+#  sh:qualifiedValueShape [
+#  		sh:hasValue 'failed';
+#  	];
+#  ]; 
+#  sh:property [
+#  sh:path ex:grade ;
+#  sh:qualifiedMinCount 1 ;
+#  sh:qualifiedValueShape [
+#  		sh:hasValue 'passed';
+#  	];
+#   ]; 
+#  .
 
-ex:GoodGrade2
-  rdf:type sh:NodeShape ;
-  sh:property [
-  sh:path ex:grade ;
-  sh:qualifiedMaxCount 0 ;
-  sh:qualifiedValueShape [
-  		sh:hasValue 'failed';
-  	];
-  ]; 
-  sh:property [
-  sh:path ex:grade ;
-  sh:qualifiedMinCount 1 ;
-  sh:qualifiedValueShape [
-  		sh:hasValue 'passed';
-  	];
-   ] ;
-  .
+#ex:GoodGrade2
+#  rdf:type sh:NodeShape ;
+#  sh:property [
+#  sh:path ex:grade ;
+#  sh:qualifiedMaxCount 0 ;
+#  sh:qualifiedValueShape [
+#  		sh:hasValue 'failed';
+#  	];
+#  ]; 
+#  sh:property [
+#  sh:path ex:grade ;
+#  sh:qualifiedMinCount 1 ;
+#  sh:qualifiedValueShape [
+#  		sh:hasValue 'passed';
+#  	];
+#   ] ;
+#  .

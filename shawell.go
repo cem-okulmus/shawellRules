@@ -230,6 +230,9 @@ var QueryStore []string
 //
 // Returns a graph containing the RDF triples that are consequences of applying the rules.
 func getConsequences(ruleSet *RuleSet, ep *SparqlEndpoint, parsedDoc ShaclDocument, debug, silent bool, shapeNames []Table[rdf.Term]) (consequences *rdf.Graph) {
+	if ruleSet == nil {
+		return rdf.NewGraph(parsedDoc.fromGraph)
+	}
 	ruleLP, tripleHeadPredicates := ruleSet.CompileIntoLP(ep, shapeNames)
 
 	if !silent && debug {

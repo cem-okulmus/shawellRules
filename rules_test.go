@@ -586,12 +586,13 @@ func GeneralRulesTests(t *testing.T, debug bool, testInputGraph, testInputRules 
 		onlyQueries: false,
 	}
 
-	//ClearData, cleaning up after ourselves
+	result := answerShacl(endpoint, parsedDoc, &rs, config)
 
+	//ClearData, cleaning up after ourselves
 	err = endpoint.ClearGraph("<" + _sh + fileName + ">")
 	check(err)
 
-	return answerShacl(endpoint, parsedDoc, &rs, config)
+	return result
 
 }
 
@@ -619,9 +620,9 @@ func TestParseRuleSet_IntegrationTest2(t *testing.T) {
 
 	actual := GeneralRulesTests(t, true, testInputGraph, testInputRules)
 
-	if !actual.conforms {
+	if actual.conforms {
 		fmt.Println("The Validation Report: ", actual)
-		t.Fatal("Expected SHACL Rules instances to validate, but validation failed")
+		t.Fatal("Expected SHACL Rules instances to not validate, but validation passed.")
 	}
 }
 
