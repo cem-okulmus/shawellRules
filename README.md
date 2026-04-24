@@ -22,3 +22,48 @@ go build
 
 ## Support for recursive SHACL
 Currently, shaWell uses the solver DLV to compute well-founded models in the presence of recursion. The most recent versions of DLV can be found [here](https://dlv.demacs.unical.it/home). The tool expects by default that the binary to dlv is present in a local "bin/" subfolder and simply named "dlv". This can be overridden via the optional "-dlv" flag, which expects the location to a DLV binary.
+
+## Using Oxigraph as a SPARQL endpoint
+
+[Oxigraph](https://github.com/oxigraph/oxigraph) is a lightweight, self-contained SPARQL 1.1 triple store that can be used in place of a remote SPARQL endpoint such as GraphDB.
+
+### Downloading Oxigraph
+
+Pre-built binaries are available on the [Oxigraph releases page](https://github.com/oxigraph/oxigraph/releases). Download the binary that matches your platform (e.g. `oxigraph_linux_x86_64` on 64-bit Linux) and place it under `bin/oxigraph`:
+
+```bash
+# Example for Linux x86-64 — adjust the version and filename for your platform
+VERSION=0.5.7
+curl -L "https://github.com/oxigraph/oxigraph/releases/download/v${VERSION}/oxigraph_linux_x86_64" \
+     -o bin/oxigraph
+chmod +x bin/oxigraph
+```
+
+The tool also accepts an `oxigraph` binary anywhere on your `PATH`, so a system-wide install works equally well.
+
+### Automatic mode: `-local`
+
+When both the data and the shapes are contained in a single SHACL document (i.e. `-dataIncluded` applies), you can skip setting up a server entirely. The `-local` flag starts a temporary Oxigraph instance automatically, loads the document, runs validation, and shuts Oxigraph down when done:
+
+```bash
+./shawell -local -dataIncluded -shaclDoc <path/to/document.ttl>
+```
+
+This requires the Oxigraph binary to be present at `bin/oxigraph` or on your `PATH`.
+
+### Manual mode: external Oxigraph server
+
+If you want to keep the store running between invocations, start Oxigraph manually first:
+
+```bash
+bin/oxigraph serve --location /tmp/oxigraph-data --bind 127.0.0.1:7878
+```
+
+Then point shaWell at its endpoints:
+
+```bash
+./shawell \
+  -endpoint http://127.0.0.1:7878/query \
+  -endpointUpdate http://127.0.0.1:7878/update \
+  -shaclDoc <path/to/document.ttl>
+```
