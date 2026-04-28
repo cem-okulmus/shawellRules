@@ -3,7 +3,6 @@ package main
 import (
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -343,33 +342,11 @@ func ComplianceWithEndpoint(t *testing.T, forceLP bool, ep *SparqlEndpoint, earl
 
 		result := actual.conforms == VR.conforms
 
-		jena_path := "bin/apache-jena-4.10.0/bin/rdfcompare"
-
-		// Open the files for writing
-		actualFile, err := os.Create("/tmp/actual.ttl")
-		check(err)
-		defer actualFile.Close()
-		_, err = actualFile.WriteString(actual.String())
-		check(err)
-
-		expectedFile, err := os.Create("/tmp/expected.ttl")
-		check(err)
-		defer expectedFile.Close()
 		VR.dataGraph = nil
 		VR.shapesGraph = nil
 		VR.testName = nil
 		VR.label = nil
-		_, err = expectedFile.WriteString(VR.String())
-		check(err)
-
-		// check isomorphism
-
-		cmd := exec.Command("/bin/sh", jena_path, "/tmp/actual.ttl", "/tmp/expected.ttl")
-
-		out, _ := cmd.Output()
-		outString := string(out)
-
-		isomorph = strings.HasPrefix(outString, "models are equal")
+		isomorph = rdfTurtleIsomorphic(actual.String(), VR.String())
 
 		green := color.New(color.FgGreen)
 		yellow := color.New(color.FgYellow)

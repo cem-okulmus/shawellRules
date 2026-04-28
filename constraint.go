@@ -417,6 +417,44 @@ func (c ConstraintInstantiation) SparqlCheck(ep endpoint) (allValid bool, out []
 	return allValid, out
 }
 
+// sparqlCheckCore runs the common SPARQL-query-and-iterate skeleton shared by all primitive constraint
+// SparqlCheck methods. It builds the query from the supplied body and header, iterates rows, and calls
+// processRow for each one. processRow receives the raw row and a pre-populated base ValidationResult
+// (focusNode, pathName, sourceShape already set) and must return the reports to emit for that row plus a
+// boolean that is false when the row represents a violation (causing the overall result to become false).
+func sparqlCheckCore(
+	ep endpoint,
+	path PropertyPath,
+	shapeName rdf2go.Term,
+	target SparqlQueryFlat,
+	body string,
+	header []string,
+	processRow func(row []rdf2go.Term, base ValidationResult) ([]ValidationResult, bool),
+) (result bool, reports []ValidationResult) {
+	targetLine := fmt.Sprint("{\n\t", target.StringPrefix(false), "\n\t}")
+	result = true
+	checkQuery := SparqlQuery{
+		head:   header,
+		target: targetLine,
+		body:   []string{body},
+		group:  []string{},
+		graph:  ep.GetGraph(),
+	}
+	for row := range ep.Query(checkQuery).IterRows() {
+		base := ValidationResult{
+			focusNode:   row[0],
+			pathName:    path,
+			sourceShape: shapeName,
+		}
+		newReports, rowValid := processRow(row, base)
+		reports = append(reports, newReports...)
+		if !rowValid {
+			result = false
+		}
+	}
+	return result, reports
+}
+
 // GetShape determines the type of shape (NodeShape or PropertyShape) represented by a term in an RDF graph.
 // Returns the shape interface and any error encountered during shape extraction.
 func (s *ShaclDocument) GetShape(graph *rdf2go.Graph, term rdf2go.Term) (shape Shape, err error) {
@@ -541,77 +579,35 @@ type ValueTypeConstraint struct {
 	id   int64       // used to create unique references in Sparql translation
 }
 
-func (v ValueTypeConstraint) SparqlCheck(ep endpoint, obj string, path PropertyPath, shapeNames rdf2go.Term, target SparqlQueryFlat) (result bool, reports []ValidationResult) {
-	// focusNode = obj
-	// path = path
-	// value .. must be extracted from query
-	// sourceShape ... Unkown
-	// sourceConstraintComponent .. known
-
-	// fmt.Println("||||||||||||||||||||||||||||||||||||")
-	// fmt.Println("RUNNING VALUETYPE SPARQLCHECK")
-	// fmt.Println("||||||||||||||||||||||||||||||||||||")
-
-	targetLine := fmt.Sprint("{\n\t", target.StringPrefix(false), "\n\t}")
-	result = true
+func (v ValueTypeConstraint) SparqlCheck(ep endpoint, obj string, path PropertyPath, shapeNames rdf2go.Term, target SparqlQueryFlat) (bool, []ValidationResult) {
 	body := v.SparqlBodyValidation(obj, path)
 	uniqObj := fmt.Sprint(obj, v.id)
+	focusNodeisValueNode := obj == "?sub"
 	var header []string
-	focusNodeisValueNode := false
-
-	if obj == "?sub" {
-		focusNodeisValueNode = true
+	if focusNodeisValueNode {
 		header = []string{obj, "?indirect0"}
 	} else {
 		header = []string{"?sub", uniqObj, "?indirect0"}
 	}
-
-	checkQuery := SparqlQuery{
-		head:   header,
-		target: targetLine,
-		body:   []string{body},
-		group:  []string{},
-		graph:  ep.GetGraph(),
-	}
-
-	table := ep.Query(checkQuery)
-
-	iterChan := table.IterRows()
-
-	for row := range iterChan {
-		var report ValidationResult
-		// row := table.content[i]
-
-		report.focusNode = row[0]
-		report.pathName = path
-		report.sourceShape = shapeNames
-		// fmt.Println("SparqlCHeck VT: ", shapeNames)
-
-		switch v.vt {
-		case class:
-			report.sourceConstraintComponent = decode(_sh + "ClassConstraintComponent")
-		case nodeKind:
-			report.sourceConstraintComponent = decode(_sh + "NodeKindConstraintComponent")
-		case datatype:
-			report.sourceConstraintComponent = decode(_sh + "DatatypeConstraintComponent")
-		}
-
-		if focusNodeisValueNode {
-			report.value = report.focusNode
-			report.indirect0 = NilIfBlank(row[1])
-		} else {
-			report.value = row[1]
-			report.indirect0 = NilIfBlank(row[2])
-		}
-
-		reports = append(reports, report)
-		result = false
-		// if focusNodeisValueNode {
-		// 	break // stop after the first hit in this case
-		// }
-	}
-
-	return result, reports
+	return sparqlCheckCore(ep, path, shapeNames, target, body, header,
+		func(row []rdf2go.Term, base ValidationResult) ([]ValidationResult, bool) {
+			switch v.vt {
+			case class:
+				base.sourceConstraintComponent = decode(_sh + "ClassConstraintComponent")
+			case nodeKind:
+				base.sourceConstraintComponent = decode(_sh + "NodeKindConstraintComponent")
+			case datatype:
+				base.sourceConstraintComponent = decode(_sh + "DatatypeConstraintComponent")
+			}
+			if focusNodeisValueNode {
+				base.value = base.focusNode
+				base.indirect0 = NilIfBlank(row[1])
+			} else {
+				base.value = row[1]
+				base.indirect0 = NilIfBlank(row[2])
+			}
+			return []ValidationResult{base}, false
+		})
 }
 
 // String returns a string representation of a value type constraint.
@@ -926,74 +922,37 @@ func (v ValueRangeConstraint) GetSubConstraints() []Constraint {
 
 // SparqlCheck evaluates a value range constraint against a SPARQL endpoint,
 // returning whether the constraint is satisfied and any validation results for violations.
-func (v ValueRangeConstraint) SparqlCheck(ep endpoint, obj string, path PropertyPath, shapeNames rdf2go.Term, target SparqlQueryFlat) (result bool, reports []ValidationResult) {
-	// focusNode = obj
-	// path = path
-	// value .. must be extracted from query
-	// sourceShape ... Unkown
-	// sourceConstraintComponent .. known
-
-	targetLine := fmt.Sprint("{\n\t", target.StringPrefix(false), "\n\t}")
-	result = true
+func (v ValueRangeConstraint) SparqlCheck(ep endpoint, obj string, path PropertyPath, shapeNames rdf2go.Term, target SparqlQueryFlat) (bool, []ValidationResult) {
 	body := v.SparqlBodyValidation(obj, path)
 	uniqObj := fmt.Sprint(obj, v.id)
+	focusNodeisValueNode := obj == "?sub"
 	var header []string
-	focusNodeisValueNode := false
-
-	if obj == "?sub" {
-		focusNodeisValueNode = true
+	if focusNodeisValueNode {
 		header = []string{obj, "?indirect0"}
 	} else {
 		header = []string{"?sub", uniqObj, "?indirect0"}
 	}
-
-	checkQuery := SparqlQuery{
-		head:   header,
-		target: targetLine,
-		body:   []string{body},
-		group:  []string{},
-		graph:  ep.GetGraph(),
-	}
-
-	table := ep.Query(checkQuery)
-
-	iterChan := table.IterRows()
-
-	for row := range iterChan {
-		var report ValidationResult
-		// row := table.content[i]
-
-		report.focusNode = row[0]
-		report.pathName = path
-		report.sourceShape = shapeNames
-
-		switch v.vr {
-		case minExcl:
-			report.sourceConstraintComponent = decode(_sh + "MinExclusiveConstraintComponent")
-		case maxExcl:
-			report.sourceConstraintComponent = decode(_sh + "MaxExclusiveConstraintComponent")
-		case minIncl:
-			report.sourceConstraintComponent = decode(_sh + "MinInclusiveConstraintComponent")
-		case maxIncl:
-			report.sourceConstraintComponent = decode(_sh + "MaxInclusiveConstraintComponent")
-		}
-
-		if focusNodeisValueNode {
-			report.value = report.focusNode
-			report.indirect0 = NilIfBlank(row[1])
-		} else {
-			report.value = row[1]
-			report.indirect0 = NilIfBlank(row[2])
-		}
-
-		reports = append(reports, report)
-		result = false
-		// if focusNodeisValueNode {
-		// 	break // stop after the first hit in this case
-		// }
-	}
-
-	return result, reports
+	return sparqlCheckCore(ep, path, shapeNames, target, body, header,
+		func(row []rdf2go.Term, base ValidationResult) ([]ValidationResult, bool) {
+			switch v.vr {
+			case minExcl:
+				base.sourceConstraintComponent = decode(_sh + "MinExclusiveConstraintComponent")
+			case maxExcl:
+				base.sourceConstraintComponent = decode(_sh + "MaxExclusiveConstraintComponent")
+			case minIncl:
+				base.sourceConstraintComponent = decode(_sh + "MinInclusiveConstraintComponent")
+			case maxIncl:
+				base.sourceConstraintComponent = decode(_sh + "MaxInclusiveConstraintComponent")
+			}
+			if focusNodeisValueNode {
+				base.value = base.focusNode
+				base.indirect0 = NilIfBlank(row[1])
+			} else {
+				base.value = row[1]
+				base.indirect0 = NilIfBlank(row[2])
+			}
+			return []ValidationResult{base}, false
+		})
 }
 
 // SparqlBody produces the statements to be added to the body of a Sparql query
@@ -1183,86 +1142,45 @@ func (v StringBasedConstraint) GetSubConstraints() []Constraint {
 
 // SparqlCheck evaluates a string-based constraint against a SPARQL endpoint,
 // returning whether the constraint is satisfied and any validation results for violations.
-func (v StringBasedConstraint) SparqlCheck(ep endpoint, obj string, path PropertyPath, shapeNames rdf2go.Term, target SparqlQueryFlat) (result bool, reports []ValidationResult) {
-	// focusNode = obj
-	// path = path
-	// value .. must be extracted from query
-	// sourceShape ... Unkown
-	// sourceConstraintComponent .. known
-
-	uniqLangCase := false
-	switch v.sb {
-	case uniqLang:
-		uniqLangCase = true
-	}
-
-	targetLine := fmt.Sprint("{\n\t", target.StringPrefix(false), "\n\t}")
-	result = true
+func (v StringBasedConstraint) SparqlCheck(ep endpoint, obj string, path PropertyPath, shapeNames rdf2go.Term, target SparqlQueryFlat) (bool, []ValidationResult) {
+	uniqLangCase := v.sb == uniqLang
 	body := v.SparqlBodyValidation(obj, path)
 	uniqObj := fmt.Sprint(obj, v.id)
+	focusNodeisValueNode := obj == "?sub"
 	var header []string
-	focusNodeisValueNode := false
-
-	if obj == "?sub" {
-		focusNodeisValueNode = true
+	if focusNodeisValueNode {
 		header = []string{obj, "?indirect0"}
 	} else if uniqLangCase {
 		header = []string{"?sub", "( lang(" + uniqObj + ") AS ?lang) ", "?indirect0"}
 	} else {
 		header = []string{"?sub", uniqObj, "?indirect0"}
 	}
-
-	checkQuery := SparqlQuery{
-		head:   header,
-		target: targetLine,
-		body:   []string{body},
-		group:  []string{},
-		graph:  ep.GetGraph(),
-	}
-
-	table := ep.Query(checkQuery)
-	iterChan := table.IterRows()
-
-	for row := range iterChan {
-		var report ValidationResult
-		// row := table.content[i]
-
-		report.focusNode = row[0]
-		report.pathName = path
-		report.sourceShape = shapeNames
-
-		switch v.sb {
-		case minLen:
-			report.sourceConstraintComponent = decode(_sh + "MinLengthConstraintComponent")
-		case maxLen:
-			report.sourceConstraintComponent = decode(_sh + "MaxLengthConstraintComponent")
-		case pattern:
-			report.sourceConstraintComponent = decode(_sh + "PatternConstraintComponent")
-		case langIn:
-			report.sourceConstraintComponent = decode(_sh + "LanguageInConstraintComponent")
-		case uniqLang:
-			report.sourceConstraintComponent = decode(_sh + "UniqueLangConstraintComponent")
-		}
-
-		if focusNodeisValueNode {
-			report.value = report.focusNode
-			report.indirect0 = NilIfBlank(row[1])
-		} else if uniqLangCase {
-			report.otherValue = row[1]
-			report.indirect0 = NilIfBlank(row[2])
-		} else {
-			report.value = row[1]
-			report.indirect0 = NilIfBlank(row[2])
-		}
-
-		reports = append(reports, report)
-		result = false
-		// if focusNodeisValueNode {
-		// 	break // stop after the first hit in this case
-		// }
-	}
-
-	return result, reports
+	return sparqlCheckCore(ep, path, shapeNames, target, body, header,
+		func(row []rdf2go.Term, base ValidationResult) ([]ValidationResult, bool) {
+			switch v.sb {
+			case minLen:
+				base.sourceConstraintComponent = decode(_sh + "MinLengthConstraintComponent")
+			case maxLen:
+				base.sourceConstraintComponent = decode(_sh + "MaxLengthConstraintComponent")
+			case pattern:
+				base.sourceConstraintComponent = decode(_sh + "PatternConstraintComponent")
+			case langIn:
+				base.sourceConstraintComponent = decode(_sh + "LanguageInConstraintComponent")
+			case uniqLang:
+				base.sourceConstraintComponent = decode(_sh + "UniqueLangConstraintComponent")
+			}
+			if focusNodeisValueNode {
+				base.value = base.focusNode
+				base.indirect0 = NilIfBlank(row[1])
+			} else if uniqLangCase {
+				base.otherValue = row[1]
+				base.indirect0 = NilIfBlank(row[2])
+			} else {
+				base.value = row[1]
+				base.indirect0 = NilIfBlank(row[2])
+			}
+			return []ValidationResult{base}, false
+		})
 }
 
 // String returns a string representation of a string-based constraint.
@@ -1561,138 +1479,80 @@ func (v PropertyPairConstraint) GetSubConstraints() []Constraint {
 
 // SparqlCheck evaluates a property pair constraint against a SPARQL endpoint,
 // returning whether the constraint is satisfied and any validation results needed for the violation report.
-func (v PropertyPairConstraint) SparqlCheck(ep endpoint, obj string, path PropertyPath, shapeNames rdf2go.Term, target SparqlQueryFlat) (result bool, reports []ValidationResult) {
-	// focusNode = obj
-	// path = path
-	// value .. must be extracted from query
-	// sourceShape ... Unkown
-	// sourceConstraintComponent .. known
-
-	inEqualsCase := false
-	lessThanCase := false
-	switch v.pp {
-	case equals:
-		inEqualsCase = true
-	case lessThan, lessThanOrEquals:
-		lessThanCase = true
-	}
-
-	targetLine := fmt.Sprint("{\n\t", target.StringPrefix(false), "\n\t}")
-	result = true
+func (v PropertyPairConstraint) SparqlCheck(ep endpoint, obj string, path PropertyPath, shapeNames rdf2go.Term, target SparqlQueryFlat) (bool, []ValidationResult) {
+	inEqualsCase := v.pp == equals
+	lessThanCase := v.pp == lessThan || v.pp == lessThanOrEquals
 	body := v.SparqlBodyValidation(obj, path)
 	uniqObj := fmt.Sprint(obj, v.id)
 	var header []string
-
 	if path == nil {
-		header = []string{"?sub", uniqObj, "?indirect0"} // only consider equals and disjoint
+		header = []string{"?sub", uniqObj, "?indirect0"}
+	} else if inEqualsCase {
+		header = []string{"?sub", uniqObj + "A", uniqObj + "B", "?indirect0"}
+	} else if lessThanCase {
+		header = []string{"?sub", uniqObj, uniqObj + "B", "?indirect0"}
 	} else {
-		if inEqualsCase {
-			header = []string{"?sub", uniqObj + "A", uniqObj + "B", "?indirect0"}
-		} else if lessThanCase {
-			header = []string{"?sub", uniqObj, uniqObj + "B", "?indirect0"}
-		} else {
-			header = []string{"?sub", uniqObj, "?indirect0"}
-		}
+		header = []string{"?sub", uniqObj, "?indirect0"}
 	}
-
-	checkQuery := SparqlQuery{
-		head:   header,
-		target: targetLine,
-		body:   []string{body},
-		group:  []string{},
-		graph:  ep.GetGraph(),
-	}
-
-	table := ep.Query(checkQuery)
-	iterChan := table.IterRows()
-
-	for row := range iterChan {
-		var report ValidationResult
-		// row := table.content[i]
-
-		report.focusNode = row[0]
-		report.pathName = path
-		report.sourceShape = shapeNames
-
-		switch v.pp {
-		case equals:
-			report.sourceConstraintComponent = decode(_sh + "EqualsConstraintComponent")
-		case disjoint:
-			report.sourceConstraintComponent = decode(_sh + "DisjointConstraintComponent")
-		case lessThan:
-			report.sourceConstraintComponent = decode(_sh + "LessThanConstraintComponent")
-		case lessThanOrEquals:
-			report.sourceConstraintComponent = decode(_sh + "LessThanOrEqualsConstraintComponent")
-		}
-
-		if inEqualsCase && path != nil {
-
-			var haveValueA bool
-			var haveValueB bool
-
-			// check if current value node already Reported
-			var nodeToCheckA rdf2go.Term
-			var nodeToCheckB rdf2go.Term
-
-			_, ok := row[1].(rdf2go.BlankNode)
-			if !ok {
-				haveValueA = true
-				nodeToCheckA = row[1]
+	return sparqlCheckCore(ep, path, shapeNames, target, body, header,
+		func(row []rdf2go.Term, base ValidationResult) ([]ValidationResult, bool) {
+			switch v.pp {
+			case equals:
+				base.sourceConstraintComponent = decode(_sh + "EqualsConstraintComponent")
+			case disjoint:
+				base.sourceConstraintComponent = decode(_sh + "DisjointConstraintComponent")
+			case lessThan:
+				base.sourceConstraintComponent = decode(_sh + "LessThanConstraintComponent")
+			case lessThanOrEquals:
+				base.sourceConstraintComponent = decode(_sh + "LessThanOrEqualsConstraintComponent")
 			}
-
-			_, ok = row[2].(rdf2go.BlankNode)
-			if !ok {
-				haveValueB = true
-				nodeToCheckB = row[2]
+			if inEqualsCase && path != nil {
+				var haveValueA, haveValueB bool
+				var nodeToCheckA, nodeToCheckB rdf2go.Term
+				_, ok := row[1].(rdf2go.BlankNode)
+				if !ok {
+					haveValueA = true
+					nodeToCheckA = row[1]
+				}
+				_, ok = row[2].(rdf2go.BlankNode)
+				if !ok {
+					haveValueB = true
+					nodeToCheckB = row[2]
+				}
+				base.indirect0 = NilIfBlank(row[3])
+				var rowReports []ValidationResult
+				if haveValueA {
+					r := base
+					r.value = nodeToCheckA
+					rowReports = append(rowReports, r)
+				}
+				if haveValueB {
+					r := base
+					r.value = nodeToCheckB
+					rowReports = append(rowReports, r)
+				}
+				return rowReports, !haveValueA && !haveValueB
+			} else if inEqualsCase && path == nil {
+				var nodeToCheck rdf2go.Term
+				_, ok := row[1].(rdf2go.BlankNode)
+				if ok {
+					nodeToCheck = base.focusNode
+				} else {
+					nodeToCheck = row[1]
+				}
+				base.indirect0 = NilIfBlank(row[2])
+				base.value = nodeToCheck
+				return []ValidationResult{base}, false
 			}
-			report.indirect0 = NilIfBlank(row[3])
-
-			if haveValueA {
-				reportA := report
-				reportA.value = nodeToCheckA
-				reports = append(reports, reportA)
-			}
-
-			if haveValueB {
-				reportB := report
-				reportB.value = nodeToCheckB
-				reports = append(reports, reportB)
-			}
-
-			result = !haveValueA && !haveValueB
-
-		} else if inEqualsCase && path == nil {
-
-			var nodeToCheck rdf2go.Term
-
-			_, ok := row[1].(rdf2go.BlankNode)
-			if ok {
-				nodeToCheck = report.focusNode
-			} else {
-				nodeToCheck = row[1]
-			}
-			report.indirect0 = NilIfBlank(row[2])
-
-			report.value = nodeToCheck
-			reports = append(reports, report)
-			result = false
-		} else {
-			report.value = row[1]
-
+			base.value = row[1]
 			if lessThanCase {
-				report.otherValue = row[2]
-				report.indirect0 = NilIfBlank(row[3])
+				base.otherValue = row[2]
+				base.indirect0 = NilIfBlank(row[3])
 			} else {
-				report.indirect0 = NilIfBlank(row[2])
+				base.indirect0 = NilIfBlank(row[2])
 			}
-
-			reports = append(reports, report)
-			result = false
-		}
-
-	}
-
-	return result, reports
+			return []ValidationResult{base}, false
+		})
 }
 
 // String returns a string representation of a property pair constraint.
@@ -1872,93 +1732,47 @@ func (v OtherConstraint) GetSubConstraints() []Constraint {
 }
 
 // SparqlCheck evaluates an "other" constraint (sh:closed, sh:hasValue, sh:in) against a SPARQL endpoint,
-func (v OtherConstraint) SparqlCheck(ep endpoint, obj string, path PropertyPath, shapeNames rdf2go.Term, target SparqlQueryFlat) (result bool, reports []ValidationResult) {
-	// focusNode = obj
-	// path = path
-	// value .. must be extracted from query
-	// sourceShape ... Unkown
-	// sourceConstraintComponent .. known
-
-	targetLine := fmt.Sprint("{\n\t", target.StringPrefix(false), "\n\t}")
-	result = true
+func (v OtherConstraint) SparqlCheck(ep endpoint, obj string, path PropertyPath, shapeNames rdf2go.Term, target SparqlQueryFlat) (bool, []ValidationResult) {
 	body := v.SparqlBodyValidation(obj, path)
 	uniqObj := fmt.Sprint(obj, v.id)
+	focusNodeisValueNode := obj == "?sub"
 	var header []string
-	focusNodeisValueNode := false
-
 	if v.oc == closed {
 		header = []string{"?sub", "?path", "?ClosedObjTest", "?indirect0"}
+	} else if focusNodeisValueNode {
+		header = []string{obj, "?indirect0"}
 	} else {
-		if obj == "?sub" {
-			focusNodeisValueNode = true
-			header = []string{obj, "?indirect0"}
-		} else {
-			header = []string{"?sub", uniqObj, "?indirect0"}
-		}
+		header = []string{"?sub", uniqObj, "?indirect0"}
 	}
-
-	checkQuery := SparqlQuery{
-		head:   header,
-		target: targetLine,
-		body:   []string{body},
-		group:  []string{},
-		graph:  ep.GetGraph(),
-	}
-
-	table := ep.Query(checkQuery)
-	iterChan := table.IterRows()
-
-	for row := range iterChan {
-		var report ValidationResult
-		// row := table.content[i]
-
-		report.focusNode = row[0]
-		if v.oc != closed {
-			report.pathName = path
-		} else {
-			report.pathName = SimplePath{path: row[1]} // Sparql cannot return complex paths here
-		}
-
-		report.sourceShape = shapeNames
-
-		switch v.oc {
-		case in:
-			report.sourceConstraintComponent = decode(_sh + "InConstraintComponent")
-		case hasValue:
-			report.sourceConstraintComponent = decode(_sh + "HasValueConstraintComponent")
-		case closed:
-			report.sourceConstraintComponent = decode(_sh + "ClosedConstraintComponent")
-		}
-
-		if focusNodeisValueNode && v.oc != hasValue {
-			report.value = report.focusNode
-			report.indirect0 = NilIfBlank(row[1])
-		} else if focusNodeisValueNode && v.oc == hasValue {
-			report.value = nil
-			report.indirect0 = NilIfBlank(row[1])
-		}
-		if v.oc != hasValue && len(header) == 3 {
-			// fmt.Println("~~~~~~~~~~~~~~~~~~~~~")
-			// fmt.Println("ROW", row)
-			// fmt.Println("VC", v.oc)
-			// fmt.Println("~~~~~~~~~~~~~~~~~~~~~")
-			report.value = row[1]
-			report.indirect0 = NilIfBlank(row[2])
-		} else if v.oc != hasValue && len(header) == 4 {
-			report.value = row[2]
-			report.indirect0 = NilIfBlank(row[3])
-		}
-
-		reports = append(reports, report)
-		result = false
-		// if focusNodeisValueNode {
-		// 	break // stop after the first hit in this case
-		// }
-	}
-
-	// fmt.Println("OTHER: returning this many reports:", len(reports))
-
-	return result, reports
+	return sparqlCheckCore(ep, path, shapeNames, target, body, header,
+		func(row []rdf2go.Term, base ValidationResult) ([]ValidationResult, bool) {
+			if v.oc == closed {
+				base.pathName = SimplePath{path: row[1]} // SPARQL cannot return complex paths here
+			}
+			switch v.oc {
+			case in:
+				base.sourceConstraintComponent = decode(_sh + "InConstraintComponent")
+			case hasValue:
+				base.sourceConstraintComponent = decode(_sh + "HasValueConstraintComponent")
+			case closed:
+				base.sourceConstraintComponent = decode(_sh + "ClosedConstraintComponent")
+			}
+			if focusNodeisValueNode && v.oc != hasValue {
+				base.value = base.focusNode
+				base.indirect0 = NilIfBlank(row[1])
+			} else if focusNodeisValueNode && v.oc == hasValue {
+				base.value = nil
+				base.indirect0 = NilIfBlank(row[1])
+			}
+			if v.oc != hasValue && len(header) == 3 {
+				base.value = row[1]
+				base.indirect0 = NilIfBlank(row[2])
+			} else if v.oc != hasValue && len(header) == 4 {
+				base.value = row[2]
+				base.indirect0 = NilIfBlank(row[3])
+			}
+			return []ValidationResult{base}, false
+		})
 }
 
 // String returns a string representation of an "other" constraint (sh:closed, sh:hasValue, sh:in).
