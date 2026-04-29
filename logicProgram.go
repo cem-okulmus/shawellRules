@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"os/exec"
+	"sort"
 	"strings"
 
 	rdf "github.com/cem-okulmus/rdf2go-1"
@@ -68,8 +69,20 @@ func rewriteRuleTerm(term RuleTerm, prefixes map[string]string) string {
 	var oldTerm string
 
 	switch term.Kind {
-	case TermVariable, TermLiteral:
+	case TermVariable:
 		oldTerm = term.Value
+	case TermLiteral:
+		if len(term.Value) > 0 && term.Value[0] == '"' {
+			// strip leading quote, then take up to the closing quote
+			s := term.Value[1:]
+			if end := strings.Index(s, "\""); end >= 0 {
+				oldTerm = s[:end]
+			} else {
+				oldTerm = s
+			}
+		} else {
+			oldTerm = term.Value // numbers and booleans: no quotes, already correct
+		}
 	case TermIRI:
 		oldTerm = unwrapPrefix(term.Value, prefixes)
 	}
@@ -282,7 +295,7 @@ func (p serialisedProgram) Answer(debug bool, nofacts bool) []Table[rdf.Term] {
 	outString := string(out)
 
 	if debug {
-		fmt.Println("----\n\n", outString, "\n\n-------")
+		fmt.Println("----\n\n", DecodedString(outString), "\n\n-------")
 	}
 
 	parser := participle.MustBuild(&DLVOutput{}, participle.UseLookahead(1), participle.Lexer(graphLexer),
@@ -375,6 +388,25 @@ func (p serialisedProgram) String() string {
 	}
 
 	return sb.String()
+}
+
+// DecodedString returns a human-readable string representation of the logic program
+// where each encoded term (e.g. iri0, literal3) is replaced by its original RDF value.
+// Keys are applied longest-first to prevent partial-match corruption (e.g. iri10 vs iri1).
+func DecodedString(encoded string) string {
+
+	// collect keys sorted by descending length
+	keys := make([]string, 0, len(renameMap))
+	for k := range renameMap {
+		keys = append(keys, k)
+	}
+	sort.Slice(keys, func(i, j int) bool { return len(keys[i]) > len(keys[j]) })
+
+	for _, k := range keys {
+		encoded = strings.ReplaceAll(encoded, k, renameMap[k])
+	}
+
+	return abbr(encoded)
 }
 
 var (

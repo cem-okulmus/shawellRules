@@ -4,4 +4,4 @@ PREFIX sh: <http://www.w3.org/ns/shacl#>
 PREFIX xsd: <http://www.w3.org/2001/XMLSchema#> 
 
 
-(?c a ex:PassedCourse) :- (?e ex:student ?s),  (?e ex:course ?c),  (?e ex:grade "passed")  .
+(?e ex:hasPassed ?c) :- (?e ex:student ?s),  (?e ex:course ?c),  (?e ex:grade "passed")  .

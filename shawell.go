@@ -242,7 +242,7 @@ func getConsequences(ruleSet *RuleSet, ep *SparqlEndpoint, parsedDoc ShaclDocume
 	ruleLP, tripleHeadPredicates := ruleSet.CompileIntoLP(ep, shapeNames)
 
 	if !silent && debug {
-		fmt.Println("Produced LP from rule set: ", ruleLP)
+		fmt.Println("Produced LP from rule set: ", DecodedString(ruleLP.String()))
 	}
 
 	// run ruleLP and insert the newly produced triples into the endpoint, so that they can be used during validation
@@ -330,6 +330,11 @@ func answerShacl(ep *SparqlEndpoint, parsedDoc ShaclDocument, ruleSet *RuleSet, 
 
 	renameMap = make(map[string]string)
 	reverseMap = make(map[string]string)
+
+	// insertedConsequences tracks every triple derived by rules so far.
+	// The loop terminates when getConsequences produces no triple absent from this set.
+	insertedConsequences := rdf.NewGraph("")
+
 	// compile out ruleset if present
 	if ruleSet != nil {
 		if !silent && debug {
@@ -342,8 +347,11 @@ func answerShacl(ep *SparqlEndpoint, parsedDoc ShaclDocument, ruleSet *RuleSet, 
 			if !silent && debug {
 				fmt.Println("Inserting triples derived from rules into the endpoint: \n", consequences)
 			}
-			res := ep.Insert(consequences, parsedDoc.fromGraph)
+			res := ep.InsertAdd(consequences, parsedDoc.fromGraph)
 			check(res)
+			for t := range consequences.IterTriples() {
+				insertedConsequences.AddTriple(t.Subject, t.Predicate, t.Object)
+			}
 		}
 
 	}
@@ -407,14 +415,26 @@ func answerShacl(ep *SparqlEndpoint, parsedDoc ShaclDocument, ruleSet *RuleSet, 
 
 				consequences := getConsequences(ruleSet, ep, parsedDoc, debug, silent, lpTables)
 
-				if consequences.Len() > 0 {
+				// Fixpoint check: only continue if at least one derived triple is new.
+				hasNew := false
+				for t := range consequences.IterTriples() {
+					if insertedConsequences.One(t.Subject, t.Predicate, t.Object) == nil {
+						hasNew = true
+						break
+					}
+				}
+
+				if hasNew {
 					if !silent && debug {
 						fmt.Println("Inserting triples derived from rules into the endpoint: \n", consequences)
 					}
-					res := ep.Insert(consequences, parsedDoc.fromGraph)
+					res := ep.InsertAdd(consequences, parsedDoc.fromGraph)
 					check(res)
+					for t := range consequences.IterTriples() {
+						insertedConsequences.AddTriple(t.Subject, t.Predicate, t.Object)
+					}
 				} else {
-					allAnswersComputed = true // leave the loop once program can do no more
+					allAnswersComputed = true // fixpoint reached: no new consequences
 				}
 			}
 

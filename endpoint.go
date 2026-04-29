@@ -38,6 +38,7 @@ type endpoint interface {
 	QueryFlat(s SparqlQueryFlat) Table[rdf.Term]
 	QueryString(s string) Table[rdf.Term]
 	Insert(input *rdf.Graph, fromGraph string) error
+	InsertAdd(input *rdf.Graph, fromGraph string) error
 	ClearGraph(fromGraph string) error
 	GetGraph() string
 }
@@ -158,6 +159,46 @@ func (s *SparqlEndpoint) Insert(input *rdf.Graph, fromGraph string) (out error) 
 		out = err
 	} else {
 		out = nil
+	}
+
+	return out
+}
+
+// InsertAdd adds triples from an RDF graph into the specified named graph without
+// clearing it first, preserving any existing triples. Used for consequence insertion
+// where original data must remain intact.
+func (s *SparqlEndpoint) InsertAdd(input *rdf.Graph, fromGraph string) (out error) {
+	if fromGraph != "" {
+		s.fromGraph = fromGraph
+	}
+
+	var sb strings.Builder
+
+	for k, v := range prefixes {
+		sb.WriteString("PREFIX " + k + " <" + v + ">\n")
+	}
+
+	sb.WriteString("INSERT  DATA { \n")
+	sb.WriteString(fmt.Sprint("GRAPH ", s.fromGraph, " { \n"))
+
+	for triple := range input.IterTriples() {
+		sb.WriteString(fmt.Sprint(triple.Subject, " ", triple.Predicate, " ", triple.Object, ". \n"))
+	}
+
+	sb.WriteString("} \n }")
+
+	insertString := sb.String()
+
+	if s.debug {
+		fmt.Println("INSERT (add) String \n ", insertString)
+	}
+
+	if s.updateEndpoint {
+		err := s.repoUpdate.Update(insertString)
+		out = err
+	} else {
+		_, err := s.repo.Query(insertString)
+		out = err
 	}
 
 	return out

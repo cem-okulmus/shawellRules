@@ -7,7 +7,7 @@ ex:e1
   rdf:type ex:GoodStudent ;
   ex:student ex:alice ;
   ex:course ex:cs101 ;
-  ex:grade 'passed' ;
+  ex:grade "passed" ;
 .
 
 ex:e2
@@ -35,7 +35,7 @@ ex:GoodStudent
   sh:targetClass ex:PersonA ;
   sh:property [
 	  sh:path ex:course;
-	  sh:class ex:PassedCourse;
+		sh:equals ex:hasPassed ;
   ] ;
   .
 
