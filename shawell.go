@@ -124,21 +124,27 @@ var activeDoc *ShaclDocument
 // abbr abbreviates a string by replacing full namespace URIs with their registered prefixes.
 // It also replaces qualified names of shapes with their abbreviated forms when available.
 func abbr(in string) string {
-	for k, v := range prefixes {
 
-		in = strings.ReplaceAll(in, " <> ", "👨‍🍳️")
-		in = strings.ReplaceAll(in, " > ", "🐭️")
-		in = strings.ReplaceAll(in, " < ", "🧀️")
-		in = strings.ReplaceAll(in, ">=", "🤔️")
-		in = strings.ReplaceAll(in, "<=", "😀️")
-		// in = strings.ReplaceAll(in, "_:", "")
-		in = strings.ReplaceAll(in, ">", "")
-		in = strings.ReplaceAll(in, "<", "")
-		in = strings.ReplaceAll(in, "🤔️", ">=")
-		in = strings.ReplaceAll(in, "😀️", "<=")
-		in = strings.ReplaceAll(in, "🐭️", " > ")
-		in = strings.ReplaceAll(in, "🧀️", " < ")
-		in = strings.ReplaceAll(in, "👨‍🍳️", " <> ")
+	pairs1 := []string{
+		// Angle-bracket stripping: preserve operators by listing them first (longer wins).
+		" <> ", "\x01",
+		">=", "\x02",
+		"<=", "\x03",
+		" > ", "\x04",
+		" < ", "\x05",
+		">", "",
+		"<", "",
+	}
+	pairs2 := []string{
+		"\x01", " <> ",
+		"\x02", ">=",
+		"\x03", "<=",
+		"\x04", " > ",
+		"\x05", " < ",
+	}
+	in = strings.NewReplacer(pairs2...).Replace(strings.NewReplacer(pairs1...).Replace(in))
+
+	for k, v := range prefixes {
 		in = strings.ReplaceAll(in, v, k)
 	}
 
