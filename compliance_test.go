@@ -166,7 +166,7 @@ func CoreTests() (tests []string) {
 	tests = append(tests, "/property/datatype-001")
 	tests = append(tests, "/property/datatype-002")
 	tests = append(tests, "/property/datatype-003")
-	// tests = append(tests, "/property/datatype-ill-formed")
+	tests = append(tests, "/property/datatype-ill-formed")
 	tests = append(tests, "/property/disjoint-001")
 	tests = append(tests, "/property/equals-001")
 	tests = append(tests, "/property/hasValue-001")
@@ -252,7 +252,7 @@ func Compliance(t *testing.T, forceLP bool) EARLReport {
 		"",
 	)
 
-	return ComplianceWithEndpoint(t, forceLP, ep, "Sparql engine being used: GraphDB 10.3.3")
+	return ComplianceWithEndpoint(t, forceLP, false, ep, "Sparql engine being used: GraphDB 10.3.3")
 }
 
 func ComplianceOxigraph(t *testing.T, forceLP bool) EARLReport {
@@ -265,10 +265,10 @@ func ComplianceOxigraph(t *testing.T, forceLP bool) EARLReport {
 	}
 	defer cleanup()
 
-	return ComplianceWithEndpoint(t, forceLP, ep, "Sparql engine being used: Oxigraph")
+	return ComplianceWithEndpoint(t, forceLP, false, ep, "Sparql engine being used: Oxigraph")
 }
 
-func ComplianceWithEndpoint(t *testing.T, forceLP bool, ep *SparqlEndpoint, earlInfo string) EARLReport {
+func ComplianceWithEndpoint(t *testing.T, forceLP, earlOutput bool, ep *SparqlEndpoint, earlInfo string) EARLReport {
 	var tests []string = CoreTests()
 
 	countPassed := 0
@@ -374,7 +374,9 @@ func ComplianceWithEndpoint(t *testing.T, forceLP bool, ep *SparqlEndpoint, earl
 
 	fmt.Println("\n\n Partial Tests: ", countPartial, " Passed Tests: ", countPassed)
 
-	fmt.Println("EARL report: \n\n ", earl.String())
+	if earlOutput {
+		fmt.Println("EARL report: \n\n ", earl.String())
+	}
 
 	return earl
 }
