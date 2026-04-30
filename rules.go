@@ -332,20 +332,18 @@ func (rs RuleSet) CompileIntoLP(ep *SparqlEndpoint, shapeNames []Table[rdf.Term]
 
 	}
 
-	//add all decorated shapeNames from rdf Table.
-	// Each table has arity 1, with header being the name of the shape in question and the rows the terms it applies to
+	// Add all decorated shapeNames as LP facts.
+	// Rows are [predicate_term, node_term] from Answer()'s arity-2 table.
+	// The predicate is an internal LP name (e.g. "Shape5"), not a pre-encoded IRI,
+	// so it must be wrapped as a value type for rewrite's type switch.
 	for _, t := range shapeNames {
-		header := t.GetHeader()
-		if len(header) == 0 {
-			continue
-		}
-		predicate := rewrite(rdf.Resource{URI: header[0]})
 		for row := range t.IterRows() {
-			if len(row) == 0 {
+			if len(row) < 2 {
 				continue
 			}
+			predicate := rewrite(rdf.Resource{URI: row[0].RawValue()})
 			fact := serialisedRule{
-				head: fmt.Sprintf("%s(%s)", predicate, rewrite(row[0])),
+				head: fmt.Sprintf("%s(%s)", predicate, rewrite(row[1])),
 			}
 			lp.rules = append(lp.rules, fact)
 		}

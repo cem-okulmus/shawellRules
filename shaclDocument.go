@@ -1217,37 +1217,18 @@ outer:
 
 // InvalidTargets compares the targets of a node shape against the decorated graph and
 // returns those targets that do not have this shape
-func (s *ShaclDocument) InvalidTargetLP(shape string, LPTables []Table[rdf.Term], ep endpoint) Table[rdf.Term] {
+func (s *ShaclDocument) InvalidTargetLP(shape string, ep endpoint) Table[rdf.Term] {
 	var out TableSimple[rdf.Term]
 	if !s.materialised {
 		s.MaterialiseTargets(ep)
 	}
 
-	var nodesWithShape Table[rdf.Term] = &TableSimple[rdf.Term]{}
-
 	shapeObj := s.shapeNames[shape]
 
-	// nodesWithShape , found :=
-
-	for i := range LPTables {
-		if len(LPTables[i].GetHeader()) != 1 {
-			log.Panicln("Logic Table with more than one result returned, somehow!")
-		}
-
-		header := LPTables[i].GetHeader()[0]
-		if strings.EqualFold(header, shape) {
-			nodesWithShape = LPTables[i]
-			// fmt.Println("For shape ", shape, ", found this LPTable", LPTables[i])
-			break
-		}
+	nodesWithShape, found := s.uncondAnswers[shape]
+	if !found {
+		nodesWithShape = &TableSimple[rdf.Term]{}
 	}
-
-	// fmt.Println("Answers: ", len(nodesWithShape.content))
-
-	// targets := s.GetTargets(shape, ep)
-	// if !hasTargets {
-	// 	return out, false
-	// }
 
 	out.header = append(out.header, "Not "+shapeObj.GetIRI())
 
@@ -1300,7 +1281,7 @@ func (s *ShaclDocument) Validate(ep endpoint) (bool, map[string]Table[rdf.Term])
 // Validate checks for each of the node shapes of a SHACL document, whether their target nodes
 // occur in the decorated graph with the shapes they are supposed to. If not, it returns false
 // as well as list of tables for each node shape of the nodes that fail validation.
-func (s *ShaclDocument) ValidateLP(LPTables []Table[rdf.Term], ep endpoint) (bool, map[string]Table[rdf.Term]) {
+func (s *ShaclDocument) ValidateLP(ep endpoint) (bool, map[string]Table[rdf.Term]) {
 	out := make(map[string]Table[rdf.Term])
 	// var outExp map[string][]string = make(map[string][]string)
 	result := true
@@ -1309,7 +1290,7 @@ func (s *ShaclDocument) ValidateLP(LPTables []Table[rdf.Term], ep endpoint) (boo
 	for _, shape := range s.shapeNames {
 		if shape.IsActive() { // deactivated shapes do not factor the validation
 			iri := shape.GetIRI()
-			invalidTargets := s.InvalidTargetLP(iri, LPTables, ep)
+			invalidTargets := s.InvalidTargetLP(iri, ep)
 			if invalidTargets.Len() > 0 {
 				out[iri] = invalidTargets
 				// outExp[iri] = abbrAll(explanations)
@@ -1323,30 +1304,42 @@ func (s *ShaclDocument) ValidateLP(LPTables []Table[rdf.Term], ep endpoint) (boo
 	return result, out
 }
 
-// AdoptLPAnswers takes the computed answers from the logic program and replaces entries
-// in uncondTables with them. If it cannot match any table, it returns an error
+// AdoptLPAnswers takes the computed answers from the logic program and populates
+// uncondAnswers with per-shape unary tables. LPTables rows are [predicate, node] pairs.
 func (s *ShaclDocument) AdoptLPAnswers(LPTables []Table[rdf.Term]) error {
-	for i := range LPTables {
+	predRows := make(map[string][]rdf.Term)
+	for _, t := range LPTables {
+		for row := range t.IterRows() {
+			if len(row) < 2 {
+				continue
+			}
+			predRows[row[0].RawValue()] = append(predRows[row[0].RawValue()], row[1])
+		}
+	}
 
+	for predName, nodes := range predRows {
 		shapeFound := false
-		// find matching shape
 		for name, shape := range s.shapeNames {
-			if shape.GetLogName() == LPTables[i].GetHeader()[0] {
+			if shape.GetLogName() == predName {
 				shapeFound = true
-				LPTables[i].SetHeader([]string{shape.GetIRI()})
-				s.uncondAnswers[name] = LPTables[i]
+				var tmp TableSimple[rdf.Term]
+				tmp.header = []string{shape.GetIRI()}
+				for _, node := range nodes {
+					tmp.content = append(tmp.content, []rdf.Term{node})
+				}
+				s.uncondAnswers[name] = &tmp
 			}
 		}
-		if !shapeFound && !strings.HasSuffix(LPTables[i].GetHeader()[0], "INTERN") &&
-			!strings.HasPrefix(LPTables[i].GetHeader()[0], "XONE") &&
-			!strings.HasPrefix(LPTables[i].GetHeader()[0], "OrShape") &&
-			!strings.HasPrefix(LPTables[i].GetHeader()[0], "Qual") &&
-			!strings.HasPrefix(LPTables[i].GetHeader()[0], "AtLeast") &&
-			!strings.HasPrefix(LPTables[i].GetHeader()[0], "count") {
-			fmt.Println("LPTable in question ", LPTables[i])
+		if !shapeFound &&
+			!strings.HasSuffix(predName, "INTERN") &&
+			!strings.HasPrefix(predName, "XONE") &&
+			!strings.HasPrefix(predName, "OrShape") &&
+			!strings.HasPrefix(predName, "Qual") &&
+			!strings.HasPrefix(predName, "AtLeast") &&
+			!strings.HasPrefix(predName, "count") {
+			fmt.Println("unmatched LP predicate: ", predName)
 			return errors.New("could not match all lptables")
 		}
-
 	}
 
 	return nil

@@ -402,7 +402,7 @@ func answerShacl(ep *SparqlEndpoint, parsedDoc ShaclDocument, ruleSet *RuleSet, 
 
 			start = time.Now()
 			// fmt.Println("Unified LP: ", lp)
-			lpTables = lp.AnswerUnary(debug, false)
+			lpTables = lp.Answer(debug, false)
 			d = time.Since(start)
 			msec = d.Seconds() * float64(time.Second/time.Millisecond)
 			c.times = append(c.times, labelTime{time: msec, label: "DLV solving"})
@@ -451,7 +451,7 @@ func answerShacl(ep *SparqlEndpoint, parsedDoc ShaclDocument, ruleSet *RuleSet, 
 		}
 
 		start = time.Now()
-		res, invalidTargets = parsedDoc.ValidateLP(lpTables, ep)
+		res, invalidTargets = parsedDoc.ValidateLP(ep)
 		d = time.Since(start)
 		msec = d.Seconds() * float64(time.Second/time.Millisecond)
 		c.times = append(c.times, labelTime{time: msec, label: "Extracing answers from DLV"})

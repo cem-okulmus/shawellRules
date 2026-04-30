@@ -154,8 +154,8 @@ type DLVOutput struct {
 	Answers []DLVAnswer `parser:" \"True:\" \"{\" ( @@ \",\"?)* \"}\" (String|Ident|Number|Punct) \"{\" (Number|Ident|String|Punct|\"(\"|\")\"|\",\"|\" \")*  \"}\" "`
 }
 
-// ToTablesUnary converts a DLV output in its standard format to a slice of result tables.
-// Each answer set from DLV becomes a separate table with predicates as columns.
+// ToTables converts a DLV output into a slice of result tables, one per arity level.
+// Each row contains [decoded_predicate, decoded_arg0, ...]; predicate is column 0.
 func (d DLVOutput) ToTables() (out []Table[rdf.Term]) {
 	arityMap := make(map[int][][]string)
 
@@ -184,7 +184,7 @@ func (d DLVOutput) ToTables() (out []Table[rdf.Term]) {
 
 		header := []string{"predicate"}
 
-		for i := range k {
+		for i := range k - 1 {
 			header = append(header, fmt.Sprint("argument ", i))
 		}
 
@@ -211,57 +211,12 @@ func (d DLVOutput) ToTables() (out []Table[rdf.Term]) {
 	return out
 }
 
-// TODO: as with AnswerUnary, get rid of the unary version of ToTables
 
-// ToTablesUnary converts a DLV output in its standard format to a slice of result tables.
-// Each answer set from DLV becomes a separate table with predicates as columns.
-// This is for the special case where the underlying DLVOutput is assumed to return unary answers
-func (d DLVOutput) ToTablesUnary() (out []Table[rdf.Term]) {
-	answerMap := make(map[string][]string)
-
-	for i := range d.Answers {
-
-		if d.Answers[i].Negation != "" {
-			continue // skip negated results
-		}
-
-		p, v := d.Answers[i].Predicate, d.Answers[i].Constant
-
-		prev, ok := answerMap[p]
-		if !ok {
-			answerMap[p] = []string{v[0]}
-		} else {
-			answerMap[p] = append(prev, v[0])
-		}
-	}
-
-	for k, v := range answerMap {
-		var tmp TableSimple[rdf.Term]
-
-		tmp.header = append(tmp.header, k)
-
-		// fmt.Println("Map content")
-		// for k, v := range renameMap {
-		// 	fmt.Println("Key ", k, " Value ", v)
-		// }
-
-		for i := range v {
-			// fmt.Println("Actual Value ", actualValue, " of term ", v[i])
-			tmp.content = append(tmp.content, []rdf.Term{decode(v[i])})
-		}
-
-		out = append(out, &tmp)
-	}
-
-	return out
-}
-
-// Answer sends the logic program to DLV configured for well-founded semantics and returns the computed interpretation.
-// Each interpretation is returned as a separate table.
-// This assumes that the program only returns facts of unary arity.
-func (p serialisedProgram) Answer(debug bool, nofacts bool) []Table[rdf.Term] {
+// runDLV invokes DLV under well-founded semantics and returns the parsed output.
+// When debug is true the raw DLV output is printed, passed through DecodedString.
+func (p serialisedProgram) runDLV(debug bool, nofacts bool) (DLVOutput, bool) {
 	if p.IsEmpty() {
-		return []Table[rdf.Term]{}
+		return DLVOutput{}, false
 	}
 
 	graphLexer := lexer.Must(ebnf.New(`
@@ -278,15 +233,12 @@ func (p serialisedProgram) Answer(debug bool, nofacts bool) []Table[rdf.Term] {
     `))
 
 	args := []string{"--wellfounded"}
-
 	if nofacts {
 		args = []string{"--wellfounded", "--no-facts"}
 	}
 
 	cmd := exec.Command(dlv, args...)
-
 	outLP := p.String()
-
 	cmd.Stdin = strings.NewReader(outLP)
 
 	out, err := cmd.Output()
@@ -311,68 +263,17 @@ func (p serialisedProgram) Answer(debug bool, nofacts bool) []Table[rdf.Term] {
 		log.Panicln("input for parser: ", outString, "\n \n", err)
 	}
 
-	return parsedDLVOutput.ToTables()
+	return parsedDLVOutput, true
 }
 
-// TODO:  Get rid of the need for the special-case Answer function.
-//        Will require rewriting the SHACL LP post-processing stuff
-
-// AnswerUnary sends the logic program to DLV configured for well-founded semantics and returns the computed interpretation.
-// Each interpretation is returned as a separate table.
-// This assumes that the program only returns facts of unary arity.
-func (p serialisedProgram) AnswerUnary(debug bool, nofacts bool) []Table[rdf.Term] {
-	if p.IsEmpty() {
+// Answer sends the logic program to DLV configured for well-founded semantics and returns the computed interpretation.
+// Each interpretation is returned as a separate table, grouped by predicate arity.
+func (p serialisedProgram) Answer(debug bool, nofacts bool) []Table[rdf.Term] {
+	out, ok := p.runDLV(debug, nofacts)
+	if !ok {
 		return []Table[rdf.Term]{}
 	}
-
-	graphLexer := lexer.Must(ebnf.New(`
-    Comment = ("%" | "//") { "\u0000"…"\uffff"-"\n" } .
-    Ident = (digit| alpha | "_") { Punct |  "_" | alpha | digit } .
-    String = "\"" { "\u0000"…"\uffff"-"\""-"\\" | "\\" any } "\"" .
-    Number = [ "-" | "+" ] ("." | digit) { "." | digit } .
-    Punct = "." | ";"  | "_" | ":" | "!" | "?" | "\\" | "/" | "=" | "[" | "]" | "'" | "$" | "<" | ">" | "-" | "+" | "~" | "@" | "*" | "\""  .
-    Parenthesis = "(" | ")"  | "," | "{" | "}".
-    Whitespace = " " | "\t" | "\n" | "\r" .
-    alpha = "a"…"z" | "A"…"Z" .
-    digit = "0"…"9" .
-    any = "\u0000"…"\uffff" .
-    `))
-
-	args := []string{"--wellfounded"}
-
-	if nofacts {
-		args = []string{"--wellfounded", "--no-facts"}
-	}
-
-	cmd := exec.Command(dlv, args...)
-
-	outLP := p.String()
-
-	cmd.Stdin = strings.NewReader(outLP)
-
-	out, err := cmd.Output()
-	check(err)
-
-	outString := string(out)
-
-	if debug {
-		fmt.Println("----\n\n", outString, "\n\n-------")
-	}
-
-	parser := participle.MustBuild(&DLVOutput{}, participle.UseLookahead(1), participle.Lexer(graphLexer),
-		participle.Elide("Comment", "Whitespace"))
-
-	// set max size for matchings in participle
-	participle.MaxIterations = MaxInt
-
-	var parsedDLVOutput DLVOutput
-	err = parser.ParseString(outString, &parsedDLVOutput)
-	if err != nil {
-		fmt.Println("----\n\n", outLP, "\n\n-------")
-		log.Panicln("input for parser: ", outString, "\n \n", err)
-	}
-
-	return parsedDLVOutput.ToTablesUnary()
+	return out.ToTables()
 }
 
 // String returns a string representation of the logic program with all rules.
