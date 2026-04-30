@@ -16,8 +16,8 @@ import (
 	"os/exec"
 	"path/filepath"
 	"regexp"
-	"strings"
 	"runtime"
+	"strings"
 	"text/tabwriter"
 	"time"
 
@@ -205,12 +205,24 @@ func (t timeComposer) String() string {
 	var sb strings.Builder
 	const padding = 4
 	w := tabwriter.NewWriter(&sb, 0, 0, padding, ' ', tabwriter.TabIndent)
+	var total float64
 	for _, time := range t.times {
 		fmt.Fprint(w, time.String(), "\n")
+		total += time.time
 	}
+	fmt.Fprintf(w, "Total \t: %.5f ms\n", total)
 	err := w.Flush()
 	check(err)
-	return sb.String()
+	// Bold the Total line after flushing so tabwriter width calculations are unaffected.
+	it := color.New(color.Bold)
+	lines := strings.Split(sb.String(), "\n")
+	for i := len(lines) - 1; i >= 0; i-- {
+		if strings.TrimSpace(lines[i]) != "" {
+			lines[i] = it.Sprint(lines[i])
+			break
+		}
+	}
+	return strings.Join(lines, "\n")
 }
 
 type labelTime struct {
@@ -354,11 +366,10 @@ func answerShacl(ep *SparqlEndpoint, parsedDoc ShaclDocument, ruleSet *RuleSet, 
 				insertedConsequences.AddTriple(t.Subject, t.Predicate, t.Object)
 			}
 		}
-
+		d := time.Since(start)
+		msec := d.Seconds() * float64(time.Second/time.Millisecond)
+		c.times = append(c.times, labelTime{time: msec, label: "RuleSet compilation and execution"})
 	}
-	d := time.Since(start)
-	msec := d.Seconds() * float64(time.Second/time.Millisecond)
-	c.times = append(c.times, labelTime{time: msec, label: "RuleSet compilation and execution"})
 
 	if !silent {
 		fmt.Println("Checking conditional answers ... ")
@@ -366,8 +377,8 @@ func answerShacl(ep *SparqlEndpoint, parsedDoc ShaclDocument, ruleSet *RuleSet, 
 
 	start = time.Now()
 	parsedDoc.AllCondAnswers(ep)
-	d = time.Since(start)
-	msec = d.Seconds() * float64(time.Second/time.Millisecond)
+	d := time.Since(start)
+	msec := d.Seconds() * float64(time.Second/time.Millisecond)
 	c.times = append(c.times, labelTime{time: msec, label: "Conditional Table computation"})
 	if !silent {
 		fmt.Println("All conditinal answers found.")
@@ -642,6 +653,12 @@ func main() {
 
 	flagSet.Parse(os.Args[1:])
 
+	// If only -shaclDoc is given with no endpoint or -local flag, assume -local -dataIncluded.
+	if *shaclDocPath != "" && *endpointAddress == "" && !*useLocal {
+		*useLocal = true
+		*dataIncluded = true
+	}
+
 	if (*endpointAddress == "" && !*useLocal) || *shaclDocPath == "" {
 		fmt.Println("Input args: " + strings.Join(os.Args, " "))
 		flagSet.Usage()
@@ -730,7 +747,7 @@ func main() {
 
 	parsedDoc := GetShaclDocument(g2, graphName, endpoint, *debug)
 
-	var ruleSet RuleSet
+	var ruleSet *RuleSet
 	if len(*ruleSetPath) > 0 {
 
 		if !*dataIncluded {
@@ -740,8 +757,9 @@ func main() {
 		rulesetFile, err := os.ReadFile(*ruleSetPath)
 		check(err)
 
-		ruleSet, err = ParseRuleSet(string(rulesetFile))
+		ruleSetTemp, err := ParseRuleSet(string(rulesetFile))
 		check(err)
+		ruleSet = &ruleSetTemp
 	}
 
 	if *forceLP || *demoOutputOnlyLP {
@@ -757,7 +775,7 @@ func main() {
 	fmt.Println("The parsed SHACL Document:", addedText, parsedDoc.String())
 
 	if len(*ruleSetPath) > 0 {
-		fmt.Println("The parsed SHACL Rule Set: ", ruleSet.String())
+		fmt.Print("The parsed SHACL Rule Set:\n", ruleSet.String(), "\n")
 	}
 
 	// set active
@@ -775,7 +793,7 @@ func main() {
 	}
 
 	// Main Routine
-	answerShacl(endpoint, parsedDoc, &ruleSet, config)
+	answerShacl(endpoint, parsedDoc, ruleSet, config)
 
 	// If needed, clean up the named graph afterwards
 	if *dataIncluded {
