@@ -491,24 +491,28 @@ type rlNegation struct {
 	Atoms   []*rlAtomAST `parser:"[ @@ { \",\" @@ } ] \"}\""`
 }
 
+type rlBodyElement struct {
+	Negation *rlNegation `parser:"  @@"`
+	Atom     *rlAtomAST  `parser:"| @@"`
+}
+
 type rlBodyAST struct {
-	Atoms    []*rlAtomAST `parser:" [ @@ { \",\" @@ } ]"`
-	Negation *rlNegation  `parser:"(\",\" @@)?"`
+	First *rlBodyElement   `parser:"@@"`
+	Rest  []*rlBodyElement `parser:"{ \",\" @@ }"`
 }
 
 func (b *rlBodyAST) toBodyElement() RuleBody {
-	atoms := make([]RuleAtom, len(b.Atoms))
-	for i, atom := range b.Atoms {
-		atoms[i] = atom.toRuleAtom()
-	}
-	var negated []RuleAtom
-	if b.Negation != nil {
-		negated = make([]RuleAtom, len(b.Negation.Atoms))
-		for i, atom := range b.Negation.Atoms {
-			negated[i] = atom.toRuleAtom()
+	var atoms, negated []RuleAtom
+	all := append([]*rlBodyElement{b.First}, b.Rest...)
+	for _, elem := range all {
+		if elem.Negation != nil {
+			for _, a := range elem.Negation.Atoms {
+				negated = append(negated, a.toRuleAtom())
+			}
+		} else {
+			atoms = append(atoms, elem.Atom.toRuleAtom())
 		}
 	}
-
 	return RuleBody{Atoms: atoms, NegatedAtoms: negated}
 }
 

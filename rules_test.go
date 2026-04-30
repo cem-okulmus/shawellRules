@@ -95,8 +95,8 @@ func TestParseRule_NegationMultipleAtoms(t *testing.T) {
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
-	if r.Body.len() != 1 {
-		t.Fatalf("expected 1 body element, got %d", r.Body.len())
+	if r.Body.len() != 2 {
+		t.Fatalf("expected 2 body elements (2 atoms inside NOT block), got %d", r.Body.len())
 	}
 
 }
@@ -515,14 +515,13 @@ PREFIX ex: <http://example.com/>
 		t.Fatalf("expected 3 body elements, got %d", r.Body.len())
 	}
 	negCount := 0
-	for _, b := range r.Body.Atoms {
+	for _, b := range r.Body.NegatedAtoms {
 		if b.Kind == AtomTriple {
-
 			negCount++
 		}
 	}
 	if negCount != 2 {
-		t.Fatalf("expected 2 negation blocks, got %d", negCount)
+		t.Fatalf("expected 2 negated atoms, got %d", negCount)
 	}
 }
 
