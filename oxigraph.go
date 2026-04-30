@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"runtime"
 	"time"
 )
 
@@ -69,12 +70,15 @@ func findOxigraph() (string, error) {
 	if path, err := exec.LookPath("oxigraph"); err == nil {
 		return path, nil
 	}
-	const local = "bin/oxigraph"
+	local := "bin/oxigraph"
+	if runtime.GOOS == "windows" {
+		local = "bin/oxigraph.exe"
+	}
 	if _, err := os.Stat(local); err == nil {
 		return local, nil
 	}
-	return "", fmt.Errorf("oxigraph binary not found in PATH or bin/oxigraph; " +
-		"download it from https://github.com/oxigraph/oxigraph/releases")
+	return "", fmt.Errorf("oxigraph binary not found in PATH or %s; "+
+		"download it from https://github.com/oxigraph/oxigraph/releases", local)
 }
 
 func freePort() (int, error) {

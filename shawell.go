@@ -17,6 +17,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"strings"
+	"runtime"
 	"text/tabwriter"
 	"time"
 
@@ -610,7 +611,11 @@ func main() {
 		"Start a local in-memory Oxigraph SPARQL server instead of connecting to an external endpoint. "+
 			"Requires -dataIncluded. The oxigraph binary must be in PATH or bin/oxigraph.")
 	shaclDocPath := flagSet.String("shaclDoc", "", "The file path to a SHACL document.")
-	dlvLoc := flagSet.String("dlv", "bin/dlv",
+	dlvDefault := "bin/dlv"
+	if runtime.GOOS == "windows" {
+		dlvDefault = "bin/dlv.exe"
+	}
+	dlvLoc := flagSet.String("dlv", dlvDefault,
 		"The location of the DLV binary used to evaluate recursive SHACL.")
 	dataIncluded := flagSet.Bool("dataIncluded", false,
 		"Set this to true if the SHACL document also contains the data to be checked.")

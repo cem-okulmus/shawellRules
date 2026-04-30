@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"log"
 	"os/exec"
+	"runtime"
 	"sort"
 	"strings"
 
@@ -16,7 +17,12 @@ import (
 )
 
 // the hardcoded address to DLV
-var dlv string = "bin/dlv"
+var dlv string = func() string {
+	if runtime.GOOS == "windows" {
+		return "bin/dlv.exe"
+	}
+	return "bin/dlv"
+}()
 var demoLP bool
 
 var (
