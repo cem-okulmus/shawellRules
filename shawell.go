@@ -7,7 +7,6 @@ package main
 import (
 	"bufio"
 	"errors"
-	"flag"
 	"fmt"
 	"io"
 	"log"
@@ -22,6 +21,7 @@ import (
 	"time"
 
 	"github.com/fatih/color"
+	flags "github.com/jessevdk/go-flags"
 
 	rdf "github.com/cem-okulmus/rdf2go-1"
 )
@@ -158,43 +158,6 @@ func abbr(in string) string {
 	return in
 }
 
-// func removeAbbr(in string) string {
-// 	for _, v := range prefixes {
-// 		in = strings.ReplaceAll(in, v, "")
-// 	}
-// 	return in
-// }
-
-// func addAbbr() string {
-// 	var sb strings.Builder
-
-// 	for k, v := range prefixes {
-// 		sb.WriteString(fmt.Sprint("@prefix ", k, " <", v, "> .\n"))
-// 	}
-// 	sb.WriteString("\n")
-// 	return sb.String()
-// }
-
-// func abbrAll(in []string) []string {
-// 	var out []string
-
-// 	for i := range in {
-// 		out = append(out, abbr(in[i]))
-// 	}
-
-// 	return out
-// }
-
-// func removeAbbrAll(in []string) []string {
-// 	var out []string
-
-// 	for i := range in {
-// 		out = append(out, removeAbbr(in[i]))
-// 	}
-
-// 	return out
-// }
-
 var ResA = decode(_rdf + "type")
 
 type timeComposer struct {
@@ -286,14 +249,11 @@ func getConsequences(ruleSet *RuleSet, ep *SparqlEndpoint, parsedDoc ShaclDocume
 				}
 
 				graph.AddTriple(subject, predicate, object)
-
 			}
-
 		}
 	}
 
 	return graph
-
 }
 
 // answerShacl performs SHACL validation on a parsed SHACL document against a SPARQL endpoint
@@ -663,6 +623,69 @@ func ensureDependencies(needOxigraph bool) {
 	}
 }
 
+// cliOptions holds all command-line flags parsed by go-flags.
+// Fields of type flags.Filename receive automatic shell completion for file paths.
+type cliOptions struct {
+	Endpoint          string         `short:"e" long:"endpoint"           description:"The URL to a SPARQL endpoint."`
+	EndpointUpdate    string         `short:"E" long:"endpointUpdate"     description:"The URL to a SPARQL endpoint used for updating the data."`
+	Local             bool           `short:"l" long:"local"              description:"Start a local in-memory Oxigraph SPARQL server. Requires --dataIncluded."`
+	ShaclDoc          flags.Filename `short:"s" long:"shaclDoc"           description:"The file path to a SHACL document."`
+	Dlv               flags.Filename `short:"d" long:"dlv"                description:"The location of the DLV binary used to evaluate recursive SHACL."`
+	DataIncluded      bool           `short:"i" long:"dataIncluded"       description:"Set this to true if the SHACL document also contains the data to be checked."`
+	User              string         `short:"u" long:"user"               description:"The username needed to access endpoint."`
+	Password          string         `short:"p" long:"password"           description:"The password needed to access endpoint."`
+	Debug             bool           `short:"D" long:"debug"              description:"Activating debugging features."`
+	Silent            bool           `short:"S" long:"silent"             description:"Completely suppressing any stdio output."`
+	PoseTestQuery     flags.Filename `short:"q" long:"poseTestQuery"      description:"A query to run and return the results. Used for testing/debug purposes."`
+	OmitVR            bool           `short:"o" long:"omitVR"             description:"Omits outputting the Validation Report."`
+	OutputVR          flags.Filename `short:"O" long:"outputVR"           description:"A filepath used to export the Validation Report in turtle notation."`
+	ForceLP           bool           `short:"f" long:"forceLP"            description:"Force the translation into logic programs."`
+	RuleSet           flags.Filename `short:"r" long:"ruleSet"            description:"The file path to a set of SHACL rules."`
+	DemoOutputLP      bool           `short:"L" long:"demoOutputLP"       description:"Outputs only the produced LPs."`
+	DemoOutputQueries bool           `short:"Q" long:"demoOutputQueries"  description:"Outputs only the produced SPARQL queries."`
+	Completion        string         `short:"c" long:"completion"         description:"Output a shell completion setup script and exit." choice:"bash" choice:"zsh" choice:"fish"`
+}
+
+// printCompletion outputs the one-liner shell setup that hooks shawell into the shell's
+// completion system. go-flags handles the actual completion at runtime via COMP_LINE/COMP_POINT.
+func printCompletion(shell string) {
+	self, err := os.Executable()
+	if err != nil {
+		self = "shawell"
+	}
+
+	switch shell {
+	case "bash":
+		fmt.Printf(`_%[1]s_completion() {
+    local args
+    args=("${COMP_WORDS[@]:1}")
+    COMPREPLY=( $(GO_FLAGS_COMPLETION=1 %[2]s "${args[@]}" 2>/dev/null) )
+    return 0
+}
+complete -F _%[1]s_completion shawell
+`, "shawell", self)
+	case "zsh":
+		fmt.Printf(`autoload -U +X bashcompinit && bashcompinit
+_%[1]s_completion() {
+    local args
+    args=("${COMP_WORDS[@]:1}")
+    COMPREPLY=( $(GO_FLAGS_COMPLETION=1 %[2]s "${args[@]}" 2>/dev/null) )
+    return 0
+}
+complete -F _%[1]s_completion shawell
+`, "shawell", self)
+	case "fish":
+		fmt.Printf(`function _shawell_complete
+    set -lx GO_FLAGS_COMPLETION 1
+    set args (commandline -opc)
+    set -e args[1]
+    %s $args 2>/dev/null
+end
+complete -c shawell -a '(_shawell_complete)' -f
+`, self)
+	}
+}
+
 // main is the entry point for the shawell tool.
 // It parses command-line arguments, initializes the SPARQL endpoint and SHACL document,
 // and orchestrates the validation process according to the specified configuration.
@@ -679,86 +702,61 @@ func main() {
 		os.Exit(exitCode)
 	}()
 
-	flagSet := flag.NewFlagSet("shawell", flag.ExitOnError)
-
-	// input flags
-	endpointAddress := flagSet.String("endpoint", "", "The URL to a SPARQL endpoint.")
-	endpointUpdateAddress := flagSet.String("endpointUpdate", "",
-		"The URL to a SPARQL endpoint used for updating the data.")
-	useLocal := flagSet.Bool("local", false,
-		"Start a local in-memory Oxigraph SPARQL server instead of connecting to an external endpoint. "+
-			"Requires -dataIncluded. The oxigraph binary must be in PATH or bin/oxigraph.")
-	shaclDocPath := flagSet.String("shaclDoc", "", "The file path to a SHACL document.")
-	dlvDefault := "bin/dlv"
+	var opts cliOptions
+	opts.Dlv = flags.Filename("bin/dlv")
 	if runtime.GOOS == "windows" {
-		dlvDefault = "bin/dlv.exe"
-	}
-	dlvLoc := flagSet.String("dlv", dlvDefault,
-		"The location of the DLV binary used to evaluate recursive SHACL.")
-	dataIncluded := flagSet.Bool("dataIncluded", false,
-		"Set this to true if the SHACL document also contains the data to be checked.")
-	username := flagSet.String("user", "", "The username needed to access endpoint.")
-	password := flagSet.String("password", "", "The password needed to access endpoint.")
-	debug := flagSet.Bool("debug", false, "Activacting debugging features.")
-	silent := flagSet.Bool("silent", false, "Completely surpressing any stdio output.")
-	poseQuery := flagSet.String("poseTestQuery", "",
-		"A query to run and return the results. Used for testing/debug purposes.")
-	omitVR := flagSet.Bool("omitVR", false,
-		"Omits outputting the Validation Report. Note that it will still be produced internally.")
-	outputVR := flagSet.String("outputVR", "",
-		"A filepath used to export the Validation Report in turtle notation. "+
-			"Using this and -omitVR at same time is superflous.")
-	forceLP := flagSet.Bool("forceLP", false, "Force the translation into logic programs.")
-	ruleSetPath := flagSet.String("ruleSet", "", "The file path to a set of SHACL rules.")
-
-	// input flags demo purposes
-
-	demoOutputOnlyLP := flagSet.Bool("demoOutputLP", false, "Outputs only the produced LPs.")
-
-	demoOutputQueries := flagSet.Bool("demoOutputQueries", false, "Outputs only the produced SPARQL queries.")
-
-	usingUpdateEndpoint := false
-
-	flagSet.Parse(os.Args[1:])
-
-	// If only -shaclDoc is given with no endpoint or -local flag, assume -local -dataIncluded.
-	if *shaclDocPath != "" && *endpointAddress == "" && !*useLocal {
-		*useLocal = true
-		*dataIncluded = true
+		opts.Dlv = flags.Filename("bin/dlv.exe")
 	}
 
-	if (*endpointAddress == "" && !*useLocal) || *shaclDocPath == "" {
-		fmt.Println("Input args: " + strings.Join(os.Args, " "))
-		flagSet.Usage()
+	parser := flags.NewParser(&opts, flags.Default)
+	if _, err := parser.Parse(); err != nil {
+		if e, ok := err.(*flags.Error); ok && e.Type == flags.ErrHelp {
+			return
+		}
 		exitCode = 2
 		return
 	}
 
-	if *useLocal && !*dataIncluded {
-		fmt.Println("Error: -local requires -dataIncluded (the data must be in the SHACL document)")
+	if opts.Completion != "" {
+		printCompletion(opts.Completion)
+		return
+	}
+
+	// If only --shaclDoc is given with no endpoint or --local flag, assume --local --dataIncluded.
+	if opts.ShaclDoc != "" && opts.Endpoint == "" && !opts.Local {
+		opts.Local = true
+		opts.DataIncluded = true
+	}
+
+	if (opts.Endpoint == "" && !opts.Local) || opts.ShaclDoc == "" {
+		parser.WriteHelp(os.Stderr)
 		exitCode = 2
 		return
 	}
 
-	if *endpointUpdateAddress != "" {
-		usingUpdateEndpoint = true // using a system like GraphDB that expects different endpoints
+	if opts.Local && !opts.DataIncluded {
+		fmt.Fprintln(os.Stderr, "Error: --local requires --dataIncluded (the data must be in the SHACL document)")
+		exitCode = 2
+		return
 	}
+
+	usingUpdateEndpoint := opts.EndpointUpdate != ""
 
 	// END Command-Line Argument Parsing
 	// ==============================================
 
 	// set DLV
-	dlv = *dlvLoc
+	dlv = string(opts.Dlv)
 
-	ensureDependencies(*useLocal)
+	ensureDependencies(opts.Local)
 
-	shaclDoc, err := os.Open(*shaclDocPath)
+	shaclDoc, err := os.Open(string(opts.ShaclDoc))
 	check(err)
 	defer shaclDoc.Close()
 
 	var vrOutFile *os.File
-	if *outputVR != "" {
-		vrOutFile, err = os.OpenFile(*outputVR, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
+	if opts.OutputVR != "" {
+		vrOutFile, err = os.OpenFile(string(opts.OutputVR), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o644)
 		check(err)
 		defer vrOutFile.Close()
 	}
@@ -771,26 +769,26 @@ func main() {
 	// fmt.Println("Parsed Graph: ", g2)
 
 	var endpoint *SparqlEndpoint
-	if *useLocal {
+	if opts.Local {
 		var oxiCleanup func()
-		endpoint, oxiCleanup, err = StartOxigraph(*debug)
+		endpoint, oxiCleanup, err = StartOxigraph(opts.Debug)
 		check(err)
 		defer oxiCleanup()
 	} else {
 		endpoint = GetSparqlEndpoint(
-			*endpointAddress,
-			*endpointUpdateAddress,
-			*username,
-			*password,
-			*debug,
+			opts.Endpoint,
+			opts.EndpointUpdate,
+			opts.User,
+			opts.Password,
+			opts.Debug,
 			usingUpdateEndpoint,
 			"",
 		)
 	}
 
 	// Test Query routine
-	if *poseQuery != "" {
-		queryFile, err := os.ReadFile(*poseQuery)
+	if opts.PoseTestQuery != "" {
+		queryFile, err := os.ReadFile(string(opts.PoseTestQuery))
 		check(err)
 
 		endpoint.QueryString(string(queryFile))
@@ -810,24 +808,24 @@ func main() {
 	var graphName string
 
 	// check if data needs to be inserted into Endpoint
-	if *dataIncluded {
-		basename := filepath.Base(*shaclDocPath)
+	if opts.DataIncluded {
+		basename := filepath.Base(string(opts.ShaclDoc))
 		fileName := strings.TrimSuffix(basename, filepath.Ext(basename))
 		res := endpoint.Insert(g2, "<"+_sh+fileName+">", false)
 		check(res)
 		graphName = "<" + _sh + fileName + ">"
 	}
 
-	parsedDoc := GetShaclDocument(g2, graphName, endpoint, *debug)
+	parsedDoc := GetShaclDocument(g2, graphName, endpoint, opts.Debug)
 
 	var ruleSet *RuleSet
-	if len(*ruleSetPath) > 0 {
+	if opts.RuleSet != "" {
 
-		if !*dataIncluded {
+		if !opts.DataIncluded {
 			log.Panicln("Support for SHACL rule sets currently only available for file inputs.")
 		}
 
-		rulesetFile, err := os.ReadFile(*ruleSetPath)
+		rulesetFile, err := os.ReadFile(string(opts.RuleSet))
 		check(err)
 
 		ruleSetTemp, err := ParseRuleSet(string(rulesetFile))
@@ -835,20 +833,20 @@ func main() {
 		ruleSet = &ruleSetTemp
 	}
 
-	if *forceLP || *demoOutputOnlyLP {
+	if opts.ForceLP || opts.DemoOutputLP {
 		demoLP = true
 	}
 
-	parsedDoc.debug = *debug
+	parsedDoc.debug = opts.Debug
 	var addedText string
-	if !*debug {
+	if !opts.Debug {
 		it := color.New(color.Italic)
-		addedText = it.Sprint("(use -debug to also show blank Shapes)")
+		addedText = it.Sprint("(use --debug to also show blank Shapes)")
 	}
-	if !*silent {
+	if !opts.Silent {
 		fmt.Println("The parsed SHACL Document:", addedText, parsedDoc.String())
 
-		if len(*ruleSetPath) > 0 {
+		if opts.RuleSet != "" {
 			fmt.Print("The parsed SHACL Rule Set:\n", ruleSet.StringGeneral(false), "\n")
 		}
 	}
@@ -858,13 +856,13 @@ func main() {
 
 	// set up needed config for answerShacl
 	config := config{
-		debug:       *debug,
-		omitVR:      *omitVR,
+		debug:       opts.Debug,
+		omitVR:      opts.OmitVR,
 		vrOutFile:   vrOutFile,
-		silent:      *silent,
-		forceLP:     *forceLP,
-		onlyLP:      *demoOutputOnlyLP,
-		onlyQueries: *demoOutputQueries,
+		silent:      opts.Silent,
+		forceLP:     opts.ForceLP,
+		onlyLP:      opts.DemoOutputLP,
+		onlyQueries: opts.DemoOutputQueries,
 	}
 
 	// Main Routine
@@ -875,9 +873,8 @@ func main() {
 	}
 
 	// If needed, clean up the named graph afterwards
-	if *dataIncluded {
+	if opts.DataIncluded {
 		endpoint.ClearGraph(parsedDoc.fromGraph)
 	}
 
-	return
 }
