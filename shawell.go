@@ -360,7 +360,7 @@ func answerShacl(ep *SparqlEndpoint, parsedDoc ShaclDocument, ruleSet *RuleSet, 
 			if !silent && debug {
 				fmt.Println("Inserting triples derived from rules into the endpoint: \n", consequences)
 			}
-			res := ep.InsertAdd(consequences, parsedDoc.fromGraph)
+			res := ep.Insert(consequences, parsedDoc.fromGraph, true)
 			check(res)
 			for t := range consequences.IterTriples() {
 				insertedConsequences.AddTriple(t.Subject, t.Predicate, t.Object)
@@ -440,7 +440,7 @@ func answerShacl(ep *SparqlEndpoint, parsedDoc ShaclDocument, ruleSet *RuleSet, 
 					if !silent && debug {
 						fmt.Println("Inserting triples derived from rules into the endpoint: \n", consequences)
 					}
-					res := ep.InsertAdd(consequences, parsedDoc.fromGraph)
+					res := ep.Insert(consequences, parsedDoc.fromGraph, true)
 					check(res)
 					for t := range consequences.IterTriples() {
 						insertedConsequences.AddTriple(t.Subject, t.Predicate, t.Object)
@@ -801,7 +801,7 @@ func main() {
 	if *dataIncluded {
 		basename := filepath.Base(*shaclDocPath)
 		fileName := strings.TrimSuffix(basename, filepath.Ext(basename))
-		res := endpoint.Insert(g2, "<"+_sh+fileName+">")
+		res := endpoint.Insert(g2, "<"+_sh+fileName+">", false)
 		check(res)
 		graphName = "<" + _sh + fileName + ">"
 	}

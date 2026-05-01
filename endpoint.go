@@ -37,8 +37,7 @@ type endpoint interface {
 	Query(s SparqlQuery) Table[rdf.Term]
 	QueryFlat(s SparqlQueryFlat) Table[rdf.Term]
 	QueryString(s string) Table[rdf.Term]
-	Insert(input *rdf.Graph, fromGraph string) error
-	InsertAdd(input *rdf.Graph, fromGraph string) error
+	Insert(input *rdf.Graph, fromGraph string, additive bool) error
 	ClearGraph(fromGraph string) error
 	GetGraph() string
 }
@@ -106,25 +105,20 @@ func (s *SparqlEndpoint) ClearGraph(fromGraph string) (out error) {
 	return out
 }
 
-// Inserts an RDF graph into the SPARQL endpoint under a specified named graph.
-// If no fromGraph is specified, uses the endpoint's default graph.
-// Clears the target graph before insertion to ensure a clean state.
-// Returns an error if the insertion fails.
-func (s *SparqlEndpoint) Insert(input *rdf.Graph, fromGraph string) (out error) {
-	// extract graph name (this assumes we only use this for W3C test suites w/ fixed format)
-
+// Insert loads an RDF graph into the SPARQL endpoint under the specified named graph.
+// If fromGraph is empty the endpoint's current graph is used.
+// When additive is false the target graph is cleared first; when true existing
+// triples are preserved and the new ones are simply appended.
+func (s *SparqlEndpoint) Insert(input *rdf.Graph, fromGraph string, additive bool) (out error) {
 	if fromGraph != "" {
 		s.fromGraph = fromGraph
 	}
 
-	// clear graph first
-
-	// fmt.Println("Attempting clear: ", s.fromGraph)
-	err := s.ClearGraph(s.fromGraph)
-	if err != nil {
-		return err
+	if !additive {
+		if err := s.ClearGraph(s.fromGraph); err != nil {
+			return err
+		}
 	}
-	// fmt.Println("Passed Clear")
 
 	var sb strings.Builder
 
@@ -133,7 +127,6 @@ func (s *SparqlEndpoint) Insert(input *rdf.Graph, fromGraph string) (out error) 
 	}
 
 	sb.WriteString("INSERT  DATA { \n")
-
 	sb.WriteString(fmt.Sprint("GRAPH ", s.fromGraph, " { \n"))
 
 	for triple := range input.IterTriples() {
@@ -144,64 +137,18 @@ func (s *SparqlEndpoint) Insert(input *rdf.Graph, fromGraph string) (out error) 
 
 	insertString := sb.String()
 
-	// fmt.Println(de)
 	if s.debug {
 		fmt.Println("INSERT String \n ", insertString)
 	}
 
+	var err error
 	if s.updateEndpoint {
 		err = s.repoUpdate.Update(insertString)
 	} else {
 		_, err = s.repo.Query(insertString)
 	}
 
-	if err != nil {
-		out = err
-	} else {
-		out = nil
-	}
-
-	return out
-}
-
-// InsertAdd adds triples from an RDF graph into the specified named graph without
-// clearing it first, preserving any existing triples. Used for consequence insertion
-// where original data must remain intact.
-func (s *SparqlEndpoint) InsertAdd(input *rdf.Graph, fromGraph string) (out error) {
-	if fromGraph != "" {
-		s.fromGraph = fromGraph
-	}
-
-	var sb strings.Builder
-
-	for k, v := range prefixes {
-		sb.WriteString("PREFIX " + k + " <" + v + ">\n")
-	}
-
-	sb.WriteString("INSERT  DATA { \n")
-	sb.WriteString(fmt.Sprint("GRAPH ", s.fromGraph, " { \n"))
-
-	for triple := range input.IterTriples() {
-		sb.WriteString(fmt.Sprint(triple.Subject, " ", triple.Predicate, " ", triple.Object, ". \n"))
-	}
-
-	sb.WriteString("} \n }")
-
-	insertString := sb.String()
-
-	if s.debug {
-		fmt.Println("INSERT (add) String \n ", insertString)
-	}
-
-	if s.updateEndpoint {
-		err := s.repoUpdate.Update(insertString)
-		out = err
-	} else {
-		_, err := s.repo.Query(insertString)
-		out = err
-	}
-
-	return out
+	return err
 }
 
 // Answer executes shape validation queries against the endpoint for a given shape.

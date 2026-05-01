@@ -563,7 +563,7 @@ func GeneralRulesTests(t *testing.T, debug bool, testInputGraph, testInputRules 
 	err = endpoint.ClearGraph("<" + _sh + fileName + ">")
 	check(err)
 
-	res := endpoint.Insert(g2, "<"+_sh+fileName+">")
+	res := endpoint.Insert(g2, "<"+_sh+fileName+">", false)
 	check(res)
 	graphName := "<" + _sh + fileName + ">"
 

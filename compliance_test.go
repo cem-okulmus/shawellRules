@@ -316,7 +316,7 @@ func ComplianceWithEndpoint(t *testing.T, forceLP, earlOutput bool, ep *SparqlEn
 		err = ep.ClearGraph("<" + _sh + fileName + ">")
 		check(err)
 
-		res := ep.Insert(g2, "<"+_sh+fileName+">")
+		res := ep.Insert(g2, "<"+_sh+fileName+">", false)
 		check(res)
 		graphName = "<" + _sh + fileName + ">"
 		parsedDoc := GetShaclDocument(g2, graphName, ep, false)
