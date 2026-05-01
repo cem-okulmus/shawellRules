@@ -526,18 +526,14 @@ PREFIX ex: <http://example.com/>
 }
 
 func GeneralRulesTests(t *testing.T, debug bool, testInputGraph, testInputRules string) *ValidationReport {
-
 	dlv = "bin/dlv"
 
-	endpoint := GetSparqlEndpoint(
-		"http://localhost:7200/repositories/graphdb",
-		"http://localhost:7200/repositories/graphdb/statements",
-		"",
-		"",
-		true,
-		true,
-		"",
-	)
+	ep, cleanup, err := StartOxigraph(debug)
+	if err != nil {
+		t.Skip("oxigraph not available:", err)
+		return nil
+	}
+	defer cleanup()
 
 	shaclDoc, err := os.Open(testInputGraph)
 	check(err)
@@ -545,7 +541,6 @@ func GeneralRulesTests(t *testing.T, debug bool, testInputGraph, testInputRules 
 
 	shaclRSFile, err := os.ReadFile(testInputRules)
 	check(err)
-	defer shaclDoc.Close()
 
 	g2 := rdf.NewGraph(_sh)
 
@@ -558,16 +553,14 @@ func GeneralRulesTests(t *testing.T, debug bool, testInputGraph, testInputRules 
 	basename := filepath.Base(testInputGraph)
 	fileName := strings.TrimSuffix(basename, filepath.Ext(basename))
 
-	//ClearData (to be sure the named graph we use is empty)
-
-	err = endpoint.ClearGraph("<" + _sh + fileName + ">")
+	err = ep.ClearGraph("<" + _sh + fileName + ">")
 	check(err)
 
-	res := endpoint.Insert(g2, "<"+_sh+fileName+">", false)
+	res := ep.Insert(g2, "<"+_sh+fileName+">", false)
 	check(res)
 	graphName := "<" + _sh + fileName + ">"
 
-	parsedDoc := GetShaclDocument(g2, graphName, endpoint, false)
+	parsedDoc := GetShaclDocument(g2, graphName, ep, false)
 	parsedDoc.debug = false
 
 	rs, err := ParseRuleSet(string(shaclRSFile))
@@ -580,19 +573,17 @@ func GeneralRulesTests(t *testing.T, debug bool, testInputGraph, testInputRules 
 		omitVR:      false,
 		vrOutFile:   nil,
 		silent:      false,
-		forceLP:     true, // force logic program translation for all tests
+		forceLP:     true,
 		onlyLP:      false,
 		onlyQueries: false,
 	}
 
-	result := answerShacl(endpoint, parsedDoc, &rs, config)
+	result := answerShacl(ep, parsedDoc, &rs, config)
 
-	//ClearData, cleaning up after ourselves
-	err = endpoint.ClearGraph("<" + _sh + fileName + ">")
+	err = ep.ClearGraph("<" + _sh + fileName + ">")
 	check(err)
 
 	return result
-
 }
 
 // Aims to test a RuleSet functionality in a actual run of shawell, with

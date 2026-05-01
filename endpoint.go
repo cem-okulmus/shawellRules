@@ -88,6 +88,12 @@ func GetSparqlEndpoint(address, updateAddr, username, password string, debug, up
 // GetGraph returns the named graph URI currently associated with this endpoint.
 func (s *SparqlEndpoint) GetGraph() string { return s.fromGraph }
 
+// Ping checks whether the SPARQL endpoint is reachable by issuing a minimal ASK query.
+func (s *SparqlEndpoint) Ping() error {
+	_, err := s.repo.Query("ASK { }")
+	return err
+}
+
 // ClearGraph clears all triples from the specified named graph on the SPARQL endpoint.
 // If fromGraph is empty, returns an error.
 func (s *SparqlEndpoint) ClearGraph(fromGraph string) (out error) {

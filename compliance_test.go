@@ -252,6 +252,11 @@ func Compliance(t *testing.T, forceLP bool) EARLReport {
 		"",
 	)
 
+	if err := ep.Ping(); err != nil {
+		t.Skip("GraphDB not available:", err)
+		return EARLReport{}
+	}
+
 	return ComplianceWithEndpoint(t, forceLP, false, ep, "Sparql engine being used: GraphDB 10.3.3")
 }
 
