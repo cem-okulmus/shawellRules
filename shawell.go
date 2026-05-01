@@ -281,7 +281,9 @@ func getConsequences(ruleSet *RuleSet, ep *SparqlEndpoint, parsedDoc ShaclDocume
 				predicate := row[0]
 				object := row[2]
 
-				fmt.Println("adding new triple: ", subject, " ", predicate, " ", object, " .")
+				if !silent && debug {
+					fmt.Println("adding new triple: ", subject, " ", predicate, " ", object, " .")
+				}
 
 				graph.AddTriple(subject, predicate, object)
 
@@ -836,7 +838,7 @@ func main() {
 	fmt.Println("The parsed SHACL Document:", addedText, parsedDoc.String())
 
 	if len(*ruleSetPath) > 0 {
-		fmt.Print("The parsed SHACL Rule Set:\n", ruleSet.String(), "\n")
+		fmt.Print("The parsed SHACL Rule Set:\n", ruleSet.StringGeneral(false), "\n")
 	}
 
 	// set active

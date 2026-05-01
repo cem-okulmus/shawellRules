@@ -218,8 +218,8 @@ type RuleSet struct {
 	Rules []Rule
 }
 
-// String serialises the rule set in LP notation, prefix declarations first.
-func (rs RuleSet) String() string {
+// StringGeneral adds another flag to avoid prefix declarations if so desired
+func (rs RuleSet) StringGeneral(showPrefix bool) string {
 	var sb strings.Builder
 
 	// Output prefix declarations sorted by key for deterministic output.
@@ -233,8 +233,10 @@ func (rs RuleSet) String() string {
 			keys[j], keys[j-1] = keys[j-1], keys[j]
 		}
 	}
-	for _, k := range keys {
-		sb.WriteString(fmt.Sprintf("PREFIX %s <%s>\n", k, rs.Prefixes[k]))
+	if showPrefix {
+		for _, k := range keys {
+			sb.WriteString(fmt.Sprintf("PREFIX %s <%s>\n", k, rs.Prefixes[k]))
+		}
 	}
 	if len(rs.Prefixes) > 0 && len(rs.Rules) > 0 {
 		sb.WriteRune('\n')
@@ -246,6 +248,11 @@ func (rs RuleSet) String() string {
 	}
 
 	return sb.String()
+}
+
+// String serialises the rule set in LP notation, prefix declarations first.
+func (rs RuleSet) String() string {
+	return rs.StringGeneral(true)
 }
 
 func ruleAtomToSPAQRL(predicateName string) (out SparqlQueryFlat) {

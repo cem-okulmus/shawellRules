@@ -16,11 +16,11 @@ mkdir -p "${BIN_DIR}"
 download() {
     local url="$1" dest="$2" insecure="${3:-0}"
     if command -v curl &>/dev/null; then
-        local flags="-fsSL -L"
+        local flags="-fL --progress-bar"
         [[ "${insecure}" -eq 1 ]] && flags="${flags} -k"
         curl ${flags} -o "${dest}" "${url}"
     elif command -v wget &>/dev/null; then
-        local flags="-q"
+        local flags="-q --show-progress"
         [[ "${insecure}" -eq 1 ]] && flags="${flags} --no-check-certificate"
         wget ${flags} -O "${dest}" "${url}"
     else
