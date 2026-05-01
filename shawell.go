@@ -504,14 +504,12 @@ func answerShacl(ep *SparqlEndpoint, parsedDoc ShaclDocument, ruleSet *RuleSet, 
 
 	// fmt.Println("ValidationResult in XML form: ")
 
-	var actual *ValidationReport
+	actual := &ValidationReport{conforms: res}
 	var reports []ValidationResult
 
 	allValid := true
 
 	if !omitVR {
-		actual = &ValidationReport{}
-
 		start = time.Now()
 		for _, v := range parsedDoc.shapeNames {
 			// var reportsFromShape []ValidationResult
@@ -556,7 +554,6 @@ func answerShacl(ep *SparqlEndpoint, parsedDoc ShaclDocument, ruleSet *RuleSet, 
 		c.times = append(c.times, labelTime{time: msec, label: "Validation Report creation"})
 
 		actual.results = reports
-		actual.conforms = res
 	}
 
 	if !omitVR && allValid != res {
@@ -673,6 +670,15 @@ func main() {
 	// ==============================================
 	// Command-Line Argument Parsing
 
+	exitCode := 0
+	defer func() {
+		if r := recover(); r != nil {
+			fmt.Fprintln(os.Stderr, r)
+			os.Exit(1)
+		}
+		os.Exit(exitCode)
+	}()
+
 	flagSet := flag.NewFlagSet("shawell", flag.ExitOnError)
 
 	// input flags
@@ -694,6 +700,7 @@ func main() {
 	username := flagSet.String("user", "", "The username needed to access endpoint.")
 	password := flagSet.String("password", "", "The password needed to access endpoint.")
 	debug := flagSet.Bool("debug", false, "Activacting debugging features.")
+	silent := flagSet.Bool("silent", false, "Completely surpressing any stdio output.")
 	poseQuery := flagSet.String("poseTestQuery", "",
 		"A query to run and return the results. Used for testing/debug purposes.")
 	omitVR := flagSet.Bool("omitVR", false,
@@ -723,12 +730,14 @@ func main() {
 	if (*endpointAddress == "" && !*useLocal) || *shaclDocPath == "" {
 		fmt.Println("Input args: " + strings.Join(os.Args, " "))
 		flagSet.Usage()
-		os.Exit(-1)
+		exitCode = 2
+		return
 	}
 
 	if *useLocal && !*dataIncluded {
 		fmt.Println("Error: -local requires -dataIncluded (the data must be in the SHACL document)")
-		os.Exit(-1)
+		exitCode = 2
+		return
 	}
 
 	if *endpointUpdateAddress != "" {
@@ -792,7 +801,8 @@ func main() {
 
 		fmt.Println("Argument: ", arg)
 
-		os.Exit(0)
+		exitCode = 0
+		return
 	}
 
 	GetNameSpace(shaclDoc)
@@ -835,10 +845,12 @@ func main() {
 		it := color.New(color.Italic)
 		addedText = it.Sprint("(use -debug to also show blank Shapes)")
 	}
-	fmt.Println("The parsed SHACL Document:", addedText, parsedDoc.String())
+	if !*silent {
+		fmt.Println("The parsed SHACL Document:", addedText, parsedDoc.String())
 
-	if len(*ruleSetPath) > 0 {
-		fmt.Print("The parsed SHACL Rule Set:\n", ruleSet.StringGeneral(false), "\n")
+		if len(*ruleSetPath) > 0 {
+			fmt.Print("The parsed SHACL Rule Set:\n", ruleSet.StringGeneral(false), "\n")
+		}
 	}
 
 	// set active
@@ -849,17 +861,23 @@ func main() {
 		debug:       *debug,
 		omitVR:      *omitVR,
 		vrOutFile:   vrOutFile,
-		silent:      false,
+		silent:      *silent,
 		forceLP:     *forceLP,
 		onlyLP:      *demoOutputOnlyLP,
 		onlyQueries: *demoOutputQueries,
 	}
 
 	// Main Routine
-	answerShacl(endpoint, parsedDoc, ruleSet, config)
+	vr := answerShacl(endpoint, parsedDoc, ruleSet, config)
+
+	if !vr.conforms {
+		exitCode = 1
+	}
 
 	// If needed, clean up the named graph afterwards
 	if *dataIncluded {
 		endpoint.ClearGraph(parsedDoc.fromGraph)
 	}
+
+	return
 }
