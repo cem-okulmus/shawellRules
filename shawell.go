@@ -651,7 +651,7 @@ type cliOptions struct {
 func printCompletion(shell string) {
 	self, err := os.Executable()
 	if err != nil {
-		self = "shawell"
+		self = "shawellRules"
 	}
 
 	switch shell {
