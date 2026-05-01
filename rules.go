@@ -349,7 +349,7 @@ func (rs RuleSet) CompileIntoLP(ep *SparqlEndpoint, shapeNames []Table[rdf.Term]
 		}
 	}
 
-// for each rule in the ruleSet, produce one serialised rule
+	// for each rule in the ruleSet, produce one serialised rule
 	for _, r := range rs.Rules {
 		var bodyParts []string
 		for _, b := range r.Body.Atoms {
@@ -491,28 +491,24 @@ type rlNegation struct {
 	Atoms   []*rlAtomAST `parser:"[ @@ { \",\" @@ } ] \"}\""`
 }
 
-type rlBodyElement struct {
-	Negation *rlNegation `parser:"  @@"`
-	Atom     *rlAtomAST  `parser:"| @@"`
-}
-
 type rlBodyAST struct {
-	First *rlBodyElement   `parser:"@@"`
-	Rest  []*rlBodyElement `parser:"{ \",\" @@ }"`
+	Atoms    []*rlAtomAST `parser:" [ @@ { \",\" @@ } ]"`
+	Negation *rlNegation  `parser:"(\",\" @@)?"`
 }
 
 func (b *rlBodyAST) toBodyElement() RuleBody {
-	var atoms, negated []RuleAtom
-	all := append([]*rlBodyElement{b.First}, b.Rest...)
-	for _, elem := range all {
-		if elem.Negation != nil {
-			for _, a := range elem.Negation.Atoms {
-				negated = append(negated, a.toRuleAtom())
-			}
-		} else {
-			atoms = append(atoms, elem.Atom.toRuleAtom())
+	atoms := make([]RuleAtom, len(b.Atoms))
+	for i, atom := range b.Atoms {
+		atoms[i] = atom.toRuleAtom()
+	}
+	var negated []RuleAtom
+	if b.Negation != nil {
+		negated = make([]RuleAtom, len(b.Negation.Atoms))
+		for i, atom := range b.Negation.Atoms {
+			negated[i] = atom.toRuleAtom()
 		}
 	}
+
 	return RuleBody{Atoms: atoms, NegatedAtoms: negated}
 }
 

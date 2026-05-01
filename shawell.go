@@ -605,6 +605,65 @@ type config struct {
 	onlyQueries bool
 }
 
+// binaryExists reports whether the binary at path is reachable — stat for paths
+// containing a separator, LookPath for bare names.
+func binaryExists(path string) bool {
+	if strings.ContainsRune(path, '/') || strings.ContainsRune(path, os.PathSeparator) {
+		_, err := os.Stat(path)
+		return err == nil
+	}
+	_, err := exec.LookPath(path)
+	return err == nil
+}
+
+// findDepScript searches for download_deps.sh next to the running executable
+// first, then in the current working directory.
+func findDepScript() (string, error) {
+	if exe, err := os.Executable(); err == nil {
+		candidate := filepath.Join(filepath.Dir(exe), "download_deps.sh")
+		if _, err := os.Stat(candidate); err == nil {
+			return candidate, nil
+		}
+	}
+	if _, err := os.Stat("download_deps.sh"); err == nil {
+		return "download_deps.sh", nil
+	}
+	return "", fmt.Errorf("download_deps.sh not found next to executable or in working directory")
+}
+
+// ensureDependencies checks whether the required binaries are present and, if
+// any are missing, locates and runs download_deps.sh to fetch them.
+func ensureDependencies(needOxigraph bool) {
+	dlvMissing := !binaryExists(dlv)
+	oxiMissing := needOxigraph && func() bool {
+		_, err := findOxigraph()
+		return err != nil
+	}()
+
+	if !dlvMissing && !oxiMissing {
+		return
+	}
+
+	script, err := findDepScript()
+	if err != nil {
+		return // let execution continue; the real error will surface later
+	}
+
+	bashPath, err := exec.LookPath("bash")
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "Dependencies missing. Run download_deps.sh manually to set them up.")
+		return
+	}
+
+	fmt.Println("Missing dependencies detected — running", script)
+	cmd := exec.Command(bashPath, script)
+	cmd.Stdout = os.Stdout
+	cmd.Stderr = os.Stderr
+	if err := cmd.Run(); err != nil {
+		fmt.Fprintf(os.Stderr, "Warning: %s failed: %v\n", script, err)
+	}
+}
+
 // main is the entry point for the shawell tool.
 // It parses command-line arguments, initializes the SPARQL endpoint and SHACL document,
 // and orchestrates the validation process according to the specified configuration.
@@ -679,6 +738,8 @@ func main() {
 
 	// set DLV
 	dlv = *dlvLoc
+
+	ensureDependencies(*useLocal)
 
 	shaclDoc, err := os.Open(*shaclDocPath)
 	check(err)

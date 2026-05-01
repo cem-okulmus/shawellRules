@@ -78,7 +78,8 @@ func findOxigraph() (string, error) {
 		return local, nil
 	}
 	return "", fmt.Errorf("oxigraph binary not found in PATH or %s; "+
-		"download it from https://github.com/oxigraph/oxigraph/releases", local)
+		"needs to be downloaded from https://github.com/oxigraph/oxigraph/releases,"+
+		" the included download_deps.sh can set it up easily", local)
 }
 
 func freePort() (int, error) {
