@@ -152,23 +152,18 @@ type RuleBody struct {
 
 // String serialises the body element in LP notation.
 func (b RuleBody) String() string {
-	var sb strings.Builder
-
 	parts := make([]string, len(b.Atoms))
 	for i, a := range b.Atoms {
 		parts[i] = a.String()
 	}
-	sb.WriteString(strings.Join(parts, ", "))
-
-	if len(b.NegatedAtoms) > 0 { // skip if no negated atoms
+	if len(b.NegatedAtoms) > 0 {
 		partsNeg := make([]string, len(b.NegatedAtoms))
 		for i, a := range b.NegatedAtoms {
 			partsNeg[i] = a.String()
 		}
-		sb.WriteString(", NOT { " + strings.Join(partsNeg, ", ") + " }")
+		parts = append(parts, "NOT { "+strings.Join(partsNeg, ", ")+" }")
 	}
-
-	return sb.String()
+	return strings.Join(parts, ", ")
 }
 
 // len returns the total number of atoms in the body, counting both positive and negated atoms.
@@ -498,24 +493,27 @@ type rlNegation struct {
 	Atoms   []*rlAtomAST `parser:"[ @@ { \",\" @@ } ] \"}\""`
 }
 
+// rlBodyItem is one element in a rule body: either a negation block or a positive atom.
+type rlBodyItem struct {
+	Negation *rlNegation `parser:"  @@"`
+	Atom     *rlAtomAST  `parser:"| @@"`
+}
+
 type rlBodyAST struct {
-	Atoms    []*rlAtomAST `parser:" [ @@ { \",\" @@ } ]"`
-	Negation *rlNegation  `parser:"(\",\" @@)?"`
+	Items []*rlBodyItem `parser:"@@ { \",\" @@ }"`
 }
 
 func (b *rlBodyAST) toBodyElement() RuleBody {
-	atoms := make([]RuleAtom, len(b.Atoms))
-	for i, atom := range b.Atoms {
-		atoms[i] = atom.toRuleAtom()
-	}
-	var negated []RuleAtom
-	if b.Negation != nil {
-		negated = make([]RuleAtom, len(b.Negation.Atoms))
-		for i, atom := range b.Negation.Atoms {
-			negated[i] = atom.toRuleAtom()
+	var atoms, negated []RuleAtom
+	for _, item := range b.Items {
+		if item.Negation != nil {
+			for _, a := range item.Negation.Atoms {
+				negated = append(negated, a.toRuleAtom())
+			}
+		} else {
+			atoms = append(atoms, item.Atom.toRuleAtom())
 		}
 	}
-
 	return RuleBody{Atoms: atoms, NegatedAtoms: negated}
 }
 
