@@ -865,6 +865,36 @@ func (s *ShaclDocument) IsRecursive() bool {
 	return false
 }
 
+// ValidateStrata returns an error if any shape that has at least one target lacks a stratum
+// annotation. Shapes with no targets are excluded — they are never independently evaluated.
+// Must pass before stratified evaluation can proceed.
+func (doc ShaclDocument) ValidateStrata() error {
+	var missing []string
+	for iri, shape := range doc.shapeNames {
+		if len(shape.GetTargets(false)) == 0 {
+			continue // no targets → driven by a referencing shape, no stratum needed
+		}
+		if shape.GetStratum() == 0 {
+			missing = append(missing, iri)
+		}
+	}
+	if len(missing) > 0 {
+		return fmt.Errorf("stratified mode requires all shapes with targets to have sw:stratum; missing on: %v", missing)
+	}
+	return nil
+}
+
+// MaxStratum returns the highest stratum number found across all shapes, or 0 if none are annotated.
+func (doc ShaclDocument) MaxStratum() int {
+	max := 0
+	for _, shape := range doc.shapeNames {
+		if s := shape.GetStratum(); s > max {
+			max = s
+		}
+	}
+	return max
+}
+
 // NodeIsShape checks if a given node has a given shape, or not
 func (s *ShaclDocument) NodeIsShape(node rdf.Term, shape string) bool {
 	if !s.answered {

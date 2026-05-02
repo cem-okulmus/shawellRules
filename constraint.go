@@ -3223,6 +3223,13 @@ func (s *ShaclDocument) GetNodeShape(graph *rdf2go.Graph, term rdf2go.Term, insi
 			default:
 				log.Println("deactivated not using proper value: ", triples[i])
 			}
+		case _sw + "stratum":
+			n, err := strconv.Atoi(triples[i].Object.RawValue())
+			if err != nil || n <= 0 {
+				log.Println("sw:stratum must be a positive integer: ", triples[i])
+			} else {
+				out.stratum = n
+			}
 		}
 	}
 

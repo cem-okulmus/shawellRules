@@ -77,6 +77,7 @@ var (
 	_rdf  = "http://www.w3.org/1999/02/22-rdf-syntax-ns#"
 	_rdfs = "http://www.w3.org/2000/01/rdf-schema#"
 	_xsd  = "http://www.w3.org/2001/XMLSchema#"
+	_sw   = "http://shawell.org/ns#"
 )
 
 // GetNameSpace parses namespace prefixes from a Turtle file and populates the global prefixes map.
@@ -302,48 +303,51 @@ func answerShacl(ep *SparqlEndpoint, parsedDoc ShaclDocument, ruleSet *RuleSet, 
 
 	var c timeComposer
 	start := time.Now()
+	var d time.Duration
+	var msec float64
 
 	renameMap = make(map[string]string)
 	reverseMap = make(map[string]string)
 
-	// insertedConsequences tracks every triple derived by rules so far.
-	// The loop terminates when getConsequences produces no triple absent from this set.
+	// insertedConsequences tracks every triple derived by rules so far (fixpoint mode only).
 	insertedConsequences := rdf.NewGraph("")
 
-	// compile out ruleset if present
-	if ruleSet != nil {
-		if !silent && debug {
-			fmt.Println("Compiling SHACL Rule Set into logic program ...")
-		}
-
-		consequences := getConsequences(ruleSet, ep, parsedDoc, debug, silent, []Table[rdf.Term]{})
-
-		if consequences.Len() > 0 {
+	if !config.stratified {
+		// compile out ruleset if present
+		if ruleSet != nil {
 			if !silent && debug {
-				fmt.Println("Inserting triples derived from rules into the endpoint: \n", consequences)
+				fmt.Println("Compiling SHACL Rule Set into logic program ...")
 			}
-			res := ep.Insert(consequences, parsedDoc.fromGraph, true)
-			check(res)
-			for t := range consequences.IterTriples() {
-				insertedConsequences.AddTriple(t.Subject, t.Predicate, t.Object)
+
+			consequences := getConsequences(ruleSet, ep, parsedDoc, debug, silent, []Table[rdf.Term]{})
+
+			if consequences.Len() > 0 {
+				if !silent && debug {
+					fmt.Println("Inserting triples derived from rules into the endpoint: \n", consequences)
+				}
+				res := ep.Insert(consequences, parsedDoc.fromGraph, true)
+				check(res)
+				for t := range consequences.IterTriples() {
+					insertedConsequences.AddTriple(t.Subject, t.Predicate, t.Object)
+				}
 			}
+			d = time.Since(start)
+			msec = d.Seconds() * float64(time.Second/time.Millisecond)
+			c.times = append(c.times, labelTime{time: msec, label: "RuleSet compilation and execution"})
 		}
-		d := time.Since(start)
-		msec := d.Seconds() * float64(time.Second/time.Millisecond)
-		c.times = append(c.times, labelTime{time: msec, label: "RuleSet compilation and execution"})
-	}
 
-	if !silent {
-		fmt.Println("Checking conditional answers ... ")
-	}
+		if !silent {
+			fmt.Println("Checking conditional answers ... ")
+		}
 
-	start = time.Now()
-	parsedDoc.AllCondAnswers(ep)
-	d := time.Since(start)
-	msec := d.Seconds() * float64(time.Second/time.Millisecond)
-	c.times = append(c.times, labelTime{time: msec, label: "Conditional Table computation"})
-	if !silent {
-		fmt.Println("All conditinal answers found.")
+		start = time.Now()
+		parsedDoc.AllCondAnswers(ep)
+		d = time.Since(start)
+		msec = d.Seconds() * float64(time.Second/time.Millisecond)
+		c.times = append(c.times, labelTime{time: msec, label: "Conditional Table computation"})
+		if !silent {
+			fmt.Println("All conditinal answers found.")
+		}
 	}
 
 	var res bool
@@ -351,7 +355,100 @@ func answerShacl(ep *SparqlEndpoint, parsedDoc ShaclDocument, ruleSet *RuleSet, 
 	var lp serialisedProgram
 	var lpTables []Table[rdf.Term]
 
-	if parsedDoc.IsRecursive() || forceLP || ruleSet != nil {
+	if config.stratified {
+		if err := parsedDoc.ValidateStrata(); err != nil {
+			fmt.Fprintln(os.Stderr, "Error:", err)
+			return nil
+		}
+		if ruleSet != nil {
+			if err := ruleSet.ValidateStrata(); err != nil {
+				fmt.Fprintln(os.Stderr, "Error:", err)
+				return nil
+			}
+		}
+
+		maxStratum := parsedDoc.MaxStratum()
+		if ruleSet != nil {
+			if rsMax := ruleSet.MaxStratum(); rsMax > maxStratum {
+				maxStratum = rsMax
+			}
+		}
+
+		if !silent {
+			fmt.Printf("Stratified evaluation: running %d strata.\n", maxStratum)
+		}
+
+		// AllCondAnswers must be computed before any LP generation.
+		if !silent {
+			fmt.Println("Checking conditional answers ... ")
+		}
+		startCond := time.Now()
+		parsedDoc.AllCondAnswers(ep)
+		c.times = append(c.times, labelTime{
+			time:  time.Since(startCond).Seconds() * float64(time.Second/time.Millisecond),
+			label: "Conditional Table computation",
+		})
+
+		for stratum := 1; stratum <= maxStratum; stratum++ {
+			if !silent {
+				fmt.Printf("Stratum %d ...\n", stratum)
+			}
+
+			startLP := time.Now()
+			lp = parsedDoc.GetLPsForStratum(stratum)
+			lpTables = lp.Answer(debug, false)
+			c.times = append(c.times, labelTime{
+				time:  time.Since(startLP).Seconds() * float64(time.Second/time.Millisecond),
+				label: fmt.Sprintf("Stratum %d LP solving", stratum),
+			})
+
+			startRules := time.Now()
+			var filteredRS *RuleSet
+			if ruleSet != nil {
+				filteredRS = ruleSet.FilterByStratum(stratum)
+			}
+			consequences := getConsequences(filteredRS, ep, parsedDoc, debug, silent, lpTables)
+			if consequences.Len() > 0 {
+				if !silent && debug {
+					fmt.Println("Inserting triples from stratum", stratum, "rules:\n", consequences)
+				}
+				res2 := ep.Insert(consequences, parsedDoc.fromGraph, true)
+				check(res2)
+			}
+			c.times = append(c.times, labelTime{
+				time:  time.Since(startRules).Seconds() * float64(time.Second/time.Millisecond),
+				label: fmt.Sprintf("Stratum %d rule firing", stratum),
+			})
+		}
+
+		// Re-compute conditional answers on the now-enriched graph for final validation.
+		parsedDoc.answered = false
+		startFinalCond := time.Now()
+		parsedDoc.AllCondAnswers(ep)
+		c.times = append(c.times, labelTime{
+			time:  time.Since(startFinalCond).Seconds() * float64(time.Second/time.Millisecond),
+			label: "Final Conditional Table computation",
+		})
+
+		startFinal := time.Now()
+		lp = parsedDoc.GetAllLPs()
+		lpTables = lp.Answer(debug, false)
+		c.times = append(c.times, labelTime{
+			time:  time.Since(startFinal).Seconds() * float64(time.Second/time.Millisecond),
+			label: "Final LP solving",
+		})
+
+		err := parsedDoc.AdoptLPAnswers(lpTables)
+		check(err)
+
+		startVal := time.Now()
+		res, invalidTargets = parsedDoc.ValidateLP(ep)
+		c.times = append(c.times, labelTime{
+			time:  time.Since(startVal).Seconds() * float64(time.Second/time.Millisecond),
+			label: "Extracting answers from DLV",
+		})
+
+	} else if parsedDoc.IsRecursive() || forceLP || ruleSet != nil {
 		if !silent {
 			fmt.Println("Recursive document parsed, tranforming to LP and sending off to DLV.")
 		}
@@ -426,8 +523,8 @@ func answerShacl(ep *SparqlEndpoint, parsedDoc ShaclDocument, ruleSet *RuleSet, 
 
 		start = time.Now()
 		res, invalidTargets = parsedDoc.ValidateLP(ep)
-		d = time.Since(start)
-		msec = d.Seconds() * float64(time.Second/time.Millisecond)
+		d := time.Since(start)
+		msec := d.Seconds() * float64(time.Second/time.Millisecond)
 		c.times = append(c.times, labelTime{time: msec, label: "Extracing answers from DLV"})
 	} else {
 		start := time.Now()
@@ -562,6 +659,7 @@ type config struct {
 	forceLP     bool
 	onlyLP      bool
 	onlyQueries bool
+	stratified  bool
 }
 
 // binaryExists reports whether the binary at path is reachable — stat for paths
@@ -641,6 +739,7 @@ type cliOptions struct {
 	OutputVR          flags.Filename `short:"O" long:"outputVR"           description:"A filepath used to export the Validation Report in turtle notation."`
 	ForceLP           bool           `short:"f" long:"forceLP"            description:"Force the translation into logic programs."`
 	RuleSet           flags.Filename `short:"r" long:"ruleSet"            description:"The file path to a set of SHACL rules."`
+	Stratified        bool           `short:"T" long:"stratified"         description:"Use stratified evaluation: each rule and shape must carry a [N]/sw:stratum annotation; strata are evaluated in order 1..N instead of iterating to fixpoint."`
 	DemoOutputLP      bool           `short:"L" long:"demoOutputLP"       description:"Outputs only the produced LPs."`
 	DemoOutputQueries bool           `short:"Q" long:"demoOutputQueries"  description:"Outputs only the produced SPARQL queries."`
 	Completion        string         `short:"c" long:"completion"         description:"Output a shell completion setup script and exit." choice:"bash" choice:"zsh" choice:"fish"`
@@ -863,6 +962,7 @@ func main() {
 		forceLP:     opts.ForceLP,
 		onlyLP:      opts.DemoOutputLP,
 		onlyQueries: opts.DemoOutputQueries,
+		stratified:  opts.Stratified,
 	}
 
 	// Main Routine

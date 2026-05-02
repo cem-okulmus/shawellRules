@@ -41,6 +41,7 @@ package main
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	"github.com/alecthomas/participle"
@@ -176,9 +177,13 @@ func (b RuleBody) len() int {
 //
 // The head is a single atom (triple or general) asserted when all body conditions
 // hold. An empty body makes the Rule a ground fact.
+//
+// Stratum is the stratum number assigned to this rule for stratified evaluation.
+// A value of 0 means no stratum annotation (only valid in the default iterated mode).
 type Rule struct {
-	Head RuleAtom
-	Body RuleBody
+	Stratum int
+	Head    RuleAtom
+	Body    RuleBody
 }
 
 // IsFact returns true when the rule has no body (it is a base assertion).
@@ -186,12 +191,15 @@ func (r Rule) IsFact() bool { return r.Body.len() == 0 }
 
 // String serialises the rule in LP notation:
 //
-//	(?s ex:p ?o) :-
+//	[1] (?s ex:p ?o) :-
 //	    (?s ex:r ?v),
 //	    NOT { (?s ex:blocked ?v) } .
 func (r Rule) String() string {
 	var sb strings.Builder
 
+	if r.Stratum > 0 {
+		sb.WriteString(fmt.Sprintf("[%d] ", r.Stratum))
+	}
 	sb.WriteString(r.Head.String())
 
 	if r.Body.len() > 0 {
@@ -374,7 +382,7 @@ func (rs RuleSet) CompileIntoLP(ep *SparqlEndpoint, shapeNames []Table[rdf.Term]
 // Public parsing API
 // ──────────────────────────────────────────────────────────────────────────────
 
-var rlLexer = lexer.Must(lexer.Regexp(`(?P<Comment>(?:#|//|%).*?(?:\n|$))|(?P<Whitespace>\s+)|(?P<Prefix>(?i:PREFIX)\b)|(?P<Not>(?i:NOT)\b)|(?P<Arrow>:-)|(?P<IRIRef><[^>\n]*>)|(?P<PName>(?:[A-Za-z_][A-Za-z0-9_-]*:[A-Za-z0-9_.-]*|:[A-Za-z0-9_.-]+))|(?P<Var>\?[A-Za-z_][A-Za-z0-9_]*)|(?P<String>"(?:[^"\\]|\\.)*"(?:\^\^(?:<[^>\n]*>|(?:[A-Za-z_][A-Za-z0-9_-]*:[A-Za-z0-9_.-]*|:[A-Za-z0-9_.-]+)|[A-Za-z_][A-Za-z0-9_-]*)|@[A-Za-z-]+)?)|(?P<Number>[+-]?(?:\d+(?:\.\d*)?|\.\d+))|(?P<Bool>(?i:true|false)\b)|(?P<Ident>[A-Za-z_][A-Za-z0-9_-]*)|(?P<Punct>[().,{}])`))
+var rlLexer = lexer.Must(lexer.Regexp(`(?P<Comment>(?:#|//|%).*?(?:\n|$))|(?P<Whitespace>\s+)|(?P<Prefix>(?i:PREFIX)\b)|(?P<Not>(?i:NOT)\b)|(?P<Arrow>:-)|(?P<IRIRef><[^>\n]*>)|(?P<PName>(?:[A-Za-z_][A-Za-z0-9_-]*:[A-Za-z0-9_.-]*|:[A-Za-z0-9_.-]+))|(?P<Var>\?[A-Za-z_][A-Za-z0-9_]*)|(?P<String>"(?:[^"\\]|\\.)*"(?:\^\^(?:<[^>\n]*>|(?:[A-Za-z_][A-Za-z0-9_-]*:[A-Za-z0-9_.-]*|:[A-Za-z0-9_.-]+)|[A-Za-z_][A-Za-z0-9_-]*)|@[A-Za-z-]+)?)|(?P<Number>[+-]?(?:\d+(?:\.\d*)?|\.\d+))|(?P<Bool>(?i:true|false)\b)|(?P<Ident>[A-Za-z_][A-Za-z0-9_-]*)|(?P<StratumDecl>\[\d+\])|(?P<Punct>[().,{}])`))
 
 var rlRuleParser = participle.MustBuild(
 	&rlRuleAST{},
@@ -523,12 +531,19 @@ type rlRuleTail struct {
 }
 
 type rlRuleAST struct {
-	Head *rlAtomAST  `parser:"@@"`
-	Tail *rlRuleTail `parser:"[ @@ ] \".\""`
+	Stratum *string     `parser:"[ @StratumDecl ]"`
+	Head    *rlAtomAST  `parser:"@@"`
+	Tail    *rlRuleTail `parser:"[ @@ ] \".\""`
 }
 
 func (r *rlRuleAST) toRule() Rule {
 	out := Rule{Head: r.Head.toRuleAtom()}
+	if r.Stratum != nil {
+		s := strings.TrimSuffix(strings.TrimPrefix(*r.Stratum, "["), "]")
+		if n, err := strconv.Atoi(s); err == nil && n > 0 {
+			out.Stratum = n
+		}
+	}
 	if r.Tail == nil {
 		return out
 	}
@@ -591,4 +606,47 @@ func ParseRuleSet(s string) (RuleSet, error) {
 		result.Rules = append(result.Rules, stmt.Rule.toRule())
 	}
 	return result, nil
+}
+
+// FilterByStratum returns a new RuleSet containing only rules with the given stratum number.
+func (rs RuleSet) FilterByStratum(n int) *RuleSet {
+	out := &RuleSet{Prefixes: rs.Prefixes}
+	for _, r := range rs.Rules {
+		if r.Stratum == n {
+			out.Rules = append(out.Rules, r)
+		}
+	}
+	return out
+}
+
+// MaxStratum returns the highest stratum number across all rules, or 0 if none are annotated.
+func (rs *RuleSet) MaxStratum() int {
+	if rs == nil {
+		return 0
+	}
+	max := 0
+	for _, r := range rs.Rules {
+		if r.Stratum > max {
+			max = r.Stratum
+		}
+	}
+	return max
+}
+
+// ValidateStrata returns an error if any rule lacks a stratum annotation (Stratum == 0).
+// This must pass before stratified evaluation can proceed.
+func (rs *RuleSet) ValidateStrata() error {
+	if rs == nil {
+		return nil
+	}
+	var missing []int
+	for i, r := range rs.Rules {
+		if r.Stratum == 0 {
+			missing = append(missing, i+1)
+		}
+	}
+	if len(missing) > 0 {
+		return fmt.Errorf("stratified mode requires all rules to have a [N] stratum annotation; missing on rule(s) at position(s): %v", missing)
+	}
+	return nil
 }

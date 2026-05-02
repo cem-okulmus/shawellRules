@@ -525,7 +525,7 @@ PREFIX ex: <http://example.com/>
 	}
 }
 
-func GeneralRulesTests(t *testing.T, debug bool, testInputGraph, testInputRules string) *ValidationReport {
+func GeneralRulesTests(t *testing.T, debug bool, testInputGraph, testInputRules string, stratified bool) *ValidationReport {
 	dlv = "bin/dlv"
 
 	ep, cleanup, err := StartOxigraph(debug)
@@ -576,6 +576,7 @@ func GeneralRulesTests(t *testing.T, debug bool, testInputGraph, testInputRules 
 		forceLP:     true,
 		onlyLP:      false,
 		onlyQueries: false,
+		stratified:  stratified,
 	}
 
 	result := answerShacl(ep, parsedDoc, &rs, config)
@@ -593,7 +594,7 @@ func TestParseRuleSet_IntegrationTest(t *testing.T) {
 	testInputGraph := "resources/simple_SHACL_rules_tests" + "/simple_test" + ".ttl"
 	testInputRules := "resources/simple_SHACL_rules_tests" + "/simple_test" + ".lp"
 
-	actual := GeneralRulesTests(t, false, testInputGraph, testInputRules)
+	actual := GeneralRulesTests(t, false, testInputGraph, testInputRules, false)
 
 	if !actual.conforms {
 		fmt.Println("The Validation Report: ", actual)
@@ -608,11 +609,25 @@ func TestParseRuleSet_IntegrationTest2(t *testing.T) {
 	testInputGraph := "resources/simple_SHACL_rules_tests" + "/grades_test" + ".ttl"
 	testInputRules := "resources/simple_SHACL_rules_tests" + "/grades_test" + ".lp"
 
-	actual := GeneralRulesTests(t, true, testInputGraph, testInputRules)
+	actual := GeneralRulesTests(t, true, testInputGraph, testInputRules, false)
 
 	if actual.conforms {
 		fmt.Println("The Validation Report: ", actual)
 		t.Fatal("Expected SHACL Rules instances to not validate, but validation passed.")
+	}
+}
+
+// Verifies that stratified evaluation produces the same result as the default
+// iterated mode on the simple test, using identical data with strata annotations added.
+func TestParseRuleSet_IntegrationTest_Stratified(t *testing.T) {
+	testInputGraph := "resources/simple_SHACL_rules_tests/simple_test_stratified.ttl"
+	testInputRules := "resources/simple_SHACL_rules_tests/simple_test_stratified.lp"
+
+	actual := GeneralRulesTests(t, false, testInputGraph, testInputRules, true)
+
+	if !actual.conforms {
+		fmt.Println("The Validation Report: ", actual)
+		t.Fatal("Expected stratified evaluation to validate, but validation failed")
 	}
 }
 

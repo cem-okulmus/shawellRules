@@ -898,3 +898,19 @@ func (s ShaclDocument) GetAllLPs() (out serialisedProgram) {
 
 	return out
 }
+
+// GetLPsForStratum generates a logic program encoding constraints only for shapes
+// whose stratum equals n. Used during stratified evaluation.
+func (s ShaclDocument) GetLPsForStratum(n int) (out serialisedProgram) {
+	for name, value := range s.shapeNames {
+		if !value.IsActive() {
+			continue
+		}
+		if value.GetStratum() != n {
+			continue
+		}
+		outTmp := s.GetOneLP(name)
+		out.rules = append(out.rules, outTmp.rules...)
+	}
+	return out
+}

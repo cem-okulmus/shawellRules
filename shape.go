@@ -24,6 +24,8 @@ type Shape interface {
 	IsBlank() bool
 	GetQualName() string
 	GetLogName() string
+	// GetStratum returns the stratum number for stratified evaluation (0 = unannotated).
+	GetStratum() int
 }
 
 // TransformToIndirect converts target expressions to indirect target expressions.
@@ -65,6 +67,7 @@ type NodeShape struct {
 	severity    rdf2go.Term            // used in validation
 	message     map[string]rdf2go.Term // used in validation
 	deactivated bool                   // if true, then shape is ignored in validation
+	stratum     int                    // stratum for stratified evaluation (0 = unannotated)
 	// DEPENDECY TO OTHER SHAPES
 	deps []dependency
 	// insideProp
@@ -494,6 +497,9 @@ func (n *NodeShape) GetDeps() []dependency { return n.deps }
 
 // GetIRI returns the IRI (identifier) of the node shape.
 func (n *NodeShape) GetIRI() string { return n.IRI.RawValue() }
+
+// GetStratum returns the stratum number for stratified evaluation (0 = unannotated).
+func (n *NodeShape) GetStratum() int { return n.stratum }
 
 // IsShape marks this type as implementing the Shape interface.
 func (n *NodeShape) IsShape() {}
@@ -1091,6 +1097,8 @@ func (p *PropertyShape) GetTargets(includeIndirect bool) []TargetExpression {
 func (p *PropertyShape) IsActive() bool { return p.shape.IsActive() }
 
 func (p *PropertyShape) GetDeps() []dependency { return p.shape.deps }
+
+func (p *PropertyShape) GetStratum() int { return p.shape.GetStratum() }
 
 func (p *PropertyShape) IsShape() {}
 

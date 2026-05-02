@@ -1,0 +1,22 @@
+@prefix ex:  <http://example.org/hierarchy#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix sh:  <http://www.w3.org/ns/shacl#> .
+
+# Data: three-level reporting chain alice -> boss, bob -> alice, carol -> bob.
+# ex:boss is the top of the hierarchy and is not typed as Employee.
+
+ex:alice rdf:type ex:Employee ; ex:reportsTo ex:boss .
+ex:bob   rdf:type ex:Employee ; ex:reportsTo ex:alice .
+ex:carol rdf:type ex:Employee ; ex:reportsTo ex:bob .
+
+# SHACL: every Employee must be transitively under ex:boss.
+# The rules derive ex:isUnder as the transitive closure of ex:reportsTo,
+# so conformance depends entirely on the recursive rule derivation.
+
+ex:EmployeeShape
+  rdf:type sh:NodeShape ;
+  sh:targetClass ex:Employee ;
+  sh:property [
+    sh:path ex:isUnder ;
+    sh:hasValue ex:boss ;
+  ] .
