@@ -164,11 +164,15 @@ func (s SparqlQuery) StringPrefix(attachPrefix bool) string {
 			sb.WriteString("\n\t} \n\t")
 		}
 	} else {
-		if s.graph != "" && len(s.body) > 0 {
+		if s.graph != "" {
 			sb.WriteString(" GRAPH " + s.graph + " { \n\t")
-			sb.WriteString(strings.Join(s.body, "\n\t"))
+			sb.WriteString(s.target + "\n\t")
+			if len(s.body) > 0 {
+				sb.WriteString(strings.Join(s.body, "\n\t"))
+			}
 			sb.WriteString("\n\t} \n\t")
 		} else {
+			sb.WriteString(s.target + "\n\t")
 			sb.WriteString(strings.Join(s.body, "\n\t"))
 		}
 		for _, c := range s.subqueries {
