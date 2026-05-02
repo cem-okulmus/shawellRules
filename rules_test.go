@@ -631,6 +631,21 @@ func TestParseRuleSet_IntegrationTest_Stratified(t *testing.T) {
 	}
 }
 
+// Aims to test a RuleSet functionality in a actual run of shawell, with
+// an RDF graph as input, in addition the RuleSet
+func TestParseRuleSet_IntegrationTest3(t *testing.T) {
+
+	testInputGraph := "resources/simple_SHACL_rules_tests/shape_name_passing_test.ttl"
+	testInputRules := "resources/simple_SHACL_rules_tests/shape_name_passing_test.lp"
+
+	actual := GeneralRulesTests(t, true, testInputGraph, testInputRules, false)
+
+	if !actual.conforms {
+		fmt.Println("The Validation Report: ", actual)
+		t.Fatal("Expected SHACL Rules instances to not validate, but validation passed.")
+	}
+}
+
 // ──────────────────────────────────────────────────────────────────────────────
 // Benchmarks
 // ──────────────────────────────────────────────────────────────────────────────

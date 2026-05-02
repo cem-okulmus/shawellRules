@@ -216,7 +216,11 @@ func getConsequences(ruleSet *RuleSet, ep *SparqlEndpoint, parsedDoc ShaclDocume
 	if ruleSet == nil {
 		return rdf.NewGraph(parsedDoc.fromGraph)
 	}
-	ruleLP, tripleHeadPredicates := ruleSet.CompileIntoLP(ep, shapeNames)
+	logNameToIRI := make(map[string]string)
+	for iri, shape := range parsedDoc.shapeNames {
+		logNameToIRI[shape.GetLogName()] = iri
+	}
+	ruleLP, tripleHeadPredicates := ruleSet.CompileIntoLP(ep, shapeNames, logNameToIRI)
 
 	if !silent && debug {
 		fmt.Println("Produced LP from rule set: ", DecodedString(ruleLP.String()))
@@ -414,6 +418,9 @@ func answerShacl(ep *SparqlEndpoint, parsedDoc ShaclDocument, ruleSet *RuleSet, 
 				}
 				res2 := ep.Insert(consequences, parsedDoc.fromGraph, true)
 				check(res2)
+				// Refresh condAnswers so the next stratum's LP sees the newly inserted triples.
+				parsedDoc.answered = false
+				parsedDoc.AllCondAnswers(ep)
 			}
 			c.times = append(c.times, labelTime{
 				time:  time.Since(startRules).Seconds() * float64(time.Second/time.Millisecond),
@@ -504,6 +511,11 @@ func answerShacl(ep *SparqlEndpoint, parsedDoc ShaclDocument, ruleSet *RuleSet, 
 					for t := range consequences.IterTriples() {
 						insertedConsequences.AddTriple(t.Subject, t.Predicate, t.Object)
 					}
+					// Rule-derived triples may satisfy data-dependent constraints (e.g. sh:equals)
+					// that were not yet true when AllCondAnswers last ran. Recompute so the next
+					// LP generation reflects the updated graph.
+					parsedDoc.answered = false
+					parsedDoc.AllCondAnswers(ep)
 				} else {
 					allAnswersComputed = true // fixpoint reached: no new consequences
 				}

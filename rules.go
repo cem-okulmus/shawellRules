@@ -300,7 +300,7 @@ func (r RuleAtom) serialise(prefix map[string]string) string {
 // CompileIntoLP transforms a SHACLRuleSet into a logic program ready for serialisation and execution.
 // Also supports taking as input a set of SHACL decoration from a previous run of SHACL evaluation, to make
 // available to the program during its next evaluation
-func (rs RuleSet) CompileIntoLP(ep *SparqlEndpoint, shapeNames []Table[rdf.Term]) (lp serialisedProgram, tripleHeadPredicates map[string]struct{}) {
+func (rs RuleSet) CompileIntoLP(ep *SparqlEndpoint, shapeNames []Table[rdf.Term], logNameToIRI map[string]string) (lp serialisedProgram, tripleHeadPredicates map[string]struct{}) {
 
 	triplePredicates := make(map[string]struct{}) // set of all predicate names appearing in any triple atom in rule body
 
@@ -344,14 +344,18 @@ func (rs RuleSet) CompileIntoLP(ep *SparqlEndpoint, shapeNames []Table[rdf.Term]
 
 	// Add all decorated shapeNames as LP facts.
 	// Rows are [predicate_term, node_term] from Answer()'s arity-2 table.
-	// The predicate is an internal LP name (e.g. "Shape5"), not a pre-encoded IRI,
-	// so it must be wrapped as a value type for rewrite's type switch.
+	// The predicate is an internal LP name (e.g. "Shape5"); look it up in logNameToIRI
+	// to get the external IRI so it encodes consistently with how the rule atom is serialised.
 	for _, t := range shapeNames {
 		for row := range t.IterRows() {
 			if len(row) < 2 {
 				continue
 			}
-			predicate := rewrite(rdf.Resource{URI: row[0].RawValue()})
+			iriStr, ok := logNameToIRI[row[0].RawValue()]
+			if !ok {
+				continue
+			}
+			predicate := rewrite(rdf.Resource{URI: iriStr})
 			fact := serialisedRule{
 				head: fmt.Sprintf("%s(%s)", predicate, rewrite(row[1])),
 			}
