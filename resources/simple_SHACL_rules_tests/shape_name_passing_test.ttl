@@ -5,7 +5,6 @@
 
 ex:e1
   rdf:type ex:GoodStudent ;
-  rdf:type ex:PersonA ;
   ex:student ex:alice ;
   ex:course ex:cs101 ;
   ex:grade "passed" ;

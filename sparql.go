@@ -107,6 +107,16 @@ func (s SparqlQueryFlat) JustPrefix() string {
 	return sb.String()
 }
 
+// UniversalTarget returns a SparqlQueryFlat that matches every node in the graph,
+// used by AllCondAnswers when rules are present to evaluate shapes against all nodes
+// rather than restricting to declared SHACL targets.
+func UniversalTarget() SparqlQueryFlat {
+	return SparqlQueryFlat{
+		head: "?sub ?indirect0",
+		body: []string{"{ ?sub ?p ?obj . } UNION { ?obj ?p ?sub . }"},
+	}
+}
+
 // ProjectToVar transforms a flat query by reprojecting its results to a different variable.
 // If external is true, treats the query as targeting property values; otherwise targets the focus node.
 func (s SparqlQueryFlat) ProjectToVar(variable string, external bool) (out SparqlQueryFlat) {

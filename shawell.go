@@ -313,6 +313,8 @@ func answerShacl(ep *SparqlEndpoint, parsedDoc ShaclDocument, ruleSet *RuleSet, 
 	renameMap = make(map[string]string)
 	reverseMap = make(map[string]string)
 
+	parsedDoc.hasRules = (ruleSet != nil)
+
 	// insertedConsequences tracks every triple derived by rules so far (fixpoint mode only).
 	insertedConsequences := rdf.NewGraph("")
 

@@ -48,6 +48,7 @@ type ShaclDocument struct {
 	validated     bool
 	debug         bool
 	fromGraph     string
+	hasRules      bool // when true, AllCondAnswers uses a universal target (all nodes) instead of shape-specific targets
 }
 
 func (s ShaclDocument) String() string {
@@ -547,12 +548,18 @@ func (s *ShaclDocument) AllCondAnswers(ep endpoint) {
 		if !v.IsActive() {
 			continue
 		}
-		// if no targets defined for a shape, then skip it (nothing to query, nothing to check)
-		if len(v.GetTargets(true)) == 0 {
-			continue
-		}
 
-		targetQueries, _ := s.GetTargetShape(k)
+		var targetQueries []SparqlQueryFlat
+		if s.hasRules {
+			// When rules are present, strip target restrictions and evaluate all nodes.
+			targetQueries = []SparqlQueryFlat{UniversalTarget()}
+		} else {
+			// if no targets defined for a shape, then skip it (nothing to query, nothing to check)
+			if len(v.GetTargets(true)) == 0 {
+				continue
+			}
+			targetQueries, _ = s.GetTargetShape(k)
+		}
 
 		out := ep.Answer(v, targetQueries)
 		if s.debug {
