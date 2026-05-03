@@ -1,0 +1,77 @@
+@prefix ex: <http://datashapes.org/sh/tests/core/complex/personexample.test#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+ex:e1
+  rdf:type ex:GoodStudent ;
+  rdf:type ex:PersonA ;
+  ex:student ex:alice ;
+  ex:course ex:cs101 ;
+  ex:grade "passed" ;
+.
+
+ex:e2
+  rdf:type ex:PersonA ;
+  ex:student ex:alice ;
+  ex:course ex:db301 ;
+  ex:grade "passed" ;
+.
+
+ex:e4
+  ex:student ex:bob ;
+  ex:course ex:db301 ;
+  ex:grade "passed" ;
+.
+
+ex:GoodStudent
+  rdf:type sh:NodeShape ;  
+  sh:targetClass ex:PersonA ;
+  sh:property [
+	  sh:path ex:course;
+		sh:equals ex:hasPassed ;
+  ] ;
+  .
+
+
+ex:GoodGrade
+  rdf:type sh:NodeShape ;
+  sh:targetClass ex:PersonA ;
+  sh:or (ex:GoodGrade1 ex:GoodGrade2);
+  .
+
+ex:GoodGrade1
+  rdf:type sh:NodeShape ;
+  sh:property [
+  sh:path ex:grade ;
+  sh:qualifiedMaxCount 0 ;
+  sh:qualifiedValueShape [
+  		sh:hasValue 'failed';
+  	];
+  ]; 
+  sh:property [
+  sh:path ex:grade ;
+  sh:qualifiedMinCount 1 ;
+  sh:qualifiedValueShape [
+  		sh:hasValue 'passed';
+  	];
+   ]; 
+  .
+
+ex:GoodGrade2
+  rdf:type sh:NodeShape ;
+  sh:property [
+  sh:path ex:grade ;
+  sh:qualifiedMaxCount 0 ;
+  sh:qualifiedValueShape [
+  		sh:hasValue 'failed';
+  	];
+  ]; 
+  sh:property [
+  sh:path ex:grade ;
+  sh:qualifiedMinCount 1 ;
+  sh:qualifiedValueShape [
+  		sh:hasValue 'passed';
+  	];
+   ] ;
+  .

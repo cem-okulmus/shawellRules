@@ -797,7 +797,7 @@ func (s ShaclDocument) TableToLP(tablePreCast Table[rdf.Term], deps []dependency
 				headerIndexName, err := s.GetLogNameFromQualName(header[index])
 				check(err)
 
-				tempRules = expandRules(values, attrMap[index], deps, headerIndexName, rewrite(element))
+				tempRules = append(tempRules, expandRules(values, attrMap[index], deps, headerIndexName, rewrite(element))...)
 			}
 			// }
 
