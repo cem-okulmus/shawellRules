@@ -646,6 +646,21 @@ func TestParseRuleSet_IntegrationTest3(t *testing.T) {
 	}
 }
 
+// Aims to test use_case_1: the hasPassed rule combined with the ActiveStudent shape,
+// which expects students to have ≥3 ex:passed triples OR class year > 2010.
+// ann (2008) and john (2010) violate the shape → dataset does not conform.
+func TestParseRuleSet_IntegrationTest_UseCase1(t *testing.T) {
+	testInputGraph := "resources/SHACL_rules_usecases/use_case_1.ttl"
+	testInputRules := "resources/SHACL_rules_usecases/use_case_1.lp"
+
+	actual := GeneralRulesTests(t, false, testInputGraph, testInputRules, false)
+
+	if actual.conforms {
+		fmt.Println("The Validation Report: ", actual)
+		t.Fatal("Expected use_case_1 to not conform (ann and john violate ActiveStudent shape), but validation passed.")
+	}
+}
+
 // ──────────────────────────────────────────────────────────────────────────────
 // Benchmarks
 // ──────────────────────────────────────────────────────────────────────────────
