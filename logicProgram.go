@@ -479,6 +479,21 @@ func expandRules(valuesSlice []rdf.Term, indices []int, deps []dependency, heade
 		case qualified: // will require crazy combinatorics
 			ref := deps[i].name[0].GetLogName() // like not, qualified can only have single reference
 
+			// When disjoint, any node matching a sibling qualified shape is excluded from counting.
+			// Siblings are all other qualified deps not belonging to the current column (indices).
+			var siblingRefs []string
+			if deps[i].disjoint {
+				inCurrent := make(map[int]bool)
+				for _, idx := range indices {
+					inCurrent[idx] = true
+				}
+				for si, d := range deps {
+					if d.mode == qualified && !inCurrent[si] {
+						siblingRefs = append(siblingRefs, d.name[0].GetLogName())
+					}
+				}
+			}
+
 			mark := fmt.Sprint("Qual", qual)
 			atLeast := fmt.Sprint("AtLeast", qual)
 			qual++
@@ -604,12 +619,16 @@ func expandRules(valuesSlice []rdf.Term, indices []int, deps []dependency, heade
 				head: fmt.Sprint(atLeast, "(X,0)"),
 				body: []string{fmt.Sprint(mark, "(0,X)")},
 			})
+			bodyBase1 := []string{
+				fmt.Sprint(mark, "(0,X) "),
+				fmt.Sprint(ref, "(X)"),
+			}
+			for _, sib := range siblingRefs {
+				bodyBase1 = append(bodyBase1, fmt.Sprint("not ", sib, "(X)"))
+			}
 			externalRules = append(externalRules, serialisedRule{
 				head: fmt.Sprint(atLeast, "(X,1)"),
-				body: []string{
-					fmt.Sprint(mark, "(0,X) "),
-					fmt.Sprint(ref, "(X)"),
-				},
+				body: bodyBase1,
 			})
 			externalRules = append(externalRules, serialisedRule{
 				head: fmt.Sprint(atLeast, "(Y,Z)"),
@@ -618,13 +637,17 @@ func expandRules(valuesSlice []rdf.Term, indices []int, deps []dependency, heade
 					fmt.Sprint(atLeast, "(X,Z)"),
 				},
 			})
+			bodyStep := []string{
+				fmt.Sprint(mark, "(X,Y) "),
+				fmt.Sprint(atLeast, "(X,Z)"),
+				fmt.Sprint(ref, "(Y)"),
+			}
+			for _, sib := range siblingRefs {
+				bodyStep = append(bodyStep, fmt.Sprint("not ", sib, "(Y)"))
+			}
 			externalRules = append(externalRules, serialisedRule{
 				head: fmt.Sprint(atLeast, "(Y,Z+1)"),
-				body: []string{
-					fmt.Sprint(mark, "(X,Y) "),
-					fmt.Sprint(atLeast, "(X,Z)"),
-					fmt.Sprint(ref, "(Y)"),
-				},
+				body: bodyStep,
 			})
 
 			externalRules = append(externalRules, serialisedRule{
