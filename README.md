@@ -14,7 +14,7 @@ When running against a given RDF dataset with constraints:
 ```
 
 
-When running against a given SPARQL endpoint:
+When running against a given SPARQL endpoint, with an external SHACL document:
 
 ```
 ./shawellRules --endpoint <URL to a Sparql endpoint> --shaclDoc <location to a SHACL document, in Turtle format> --ruleSet <location to a SHACL ruleset>
