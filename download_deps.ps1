@@ -40,13 +40,17 @@ if ($Arch -eq "x86_64") {
         Write-Host "DLV:      already present at $DlvDest (use -Force to re-download)"
     } else {
         Write-Host "DLV:      downloading $DlvVersion..."
-        # mat.unical.it uses an expired TLS certificate; disable the check for this request only
+        # mat.unical.it uses an expired TLS certificate and requires TLS 1.2.
+        # Windows PowerShell 5 defaults to TLS 1.0/1.1, so both must be overridden.
         $origCallback = [Net.ServicePointManager]::ServerCertificateValidationCallback
+        $origProtocol = [Net.ServicePointManager]::SecurityProtocol
         [Net.ServicePointManager]::ServerCertificateValidationCallback = { $true }
+        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
         try {
             Invoke-WebRequest -Uri $DlvUrl -OutFile $DlvDest -UseBasicParsing
         } finally {
             [Net.ServicePointManager]::ServerCertificateValidationCallback = $origCallback
+            [Net.ServicePointManager]::SecurityProtocol = $origProtocol
         }
         Write-Host "          -> $DlvDest"
     }
