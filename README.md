@@ -124,7 +124,7 @@ A rule with a body uses `:-` to separate head from body. The body is a comma-sep
 
 Two kinds of atoms can appear in both rule heads and rule bodies and can be freely mixed in the same rule.
 
-**Triple atoms** encode an RDF triple `(subject predicate object)`. Parentheses are optional:
+**Triple atoms** encode an RDF triple `(subject predicate object)`.  Predicates in atom triple must be constants. Given a graph, shawellRules will extract all needed facts for the evaluation of atom triples. **Atom triples in the head of rules, will produce new edges to extend the graph**.   Parentheses are optional:
 
 ```
 (?s ex:path ?o)      # parenthesised form (preferred)
