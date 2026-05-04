@@ -16,6 +16,44 @@ if (-not (Test-Path $BinDir)) {
 }
 
 # ------------------------------------------------------------------
+# Download helper
+#
+# Prefers curl.exe (ships with Windows 10 1803+, handles TLS reliably).
+# Falls back to System.Net.WebClient for older systems.
+# SkipCertCheck bypasses certificate validation (needed for mat.unical.it).
+# ------------------------------------------------------------------
+function Get-File {
+    param(
+        [string]$Url,
+        [string]$Dest,
+        [switch]$SkipCertCheck
+    )
+
+    if (Get-Command curl.exe -ErrorAction SilentlyContinue) {
+        $curlArgs = @("-fL", "--progress-bar", "-o", $Dest, $Url)
+        if ($SkipCertCheck) { $curlArgs = @("-k") + $curlArgs }
+        & curl.exe @curlArgs
+        if ($LASTEXITCODE -ne 0) { throw "curl.exe failed with exit code $LASTEXITCODE" }
+        return
+    }
+
+    # Fallback: WebClient with TLS 1.2 forced (Windows PowerShell 5 defaults to TLS 1.0/1.1)
+    $origProtocol = [Net.ServicePointManager]::SecurityProtocol
+    $origCallback = [Net.ServicePointManager]::ServerCertificateValidationCallback
+    [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+    if ($SkipCertCheck) {
+        [Net.ServicePointManager]::ServerCertificateValidationCallback = { $true }
+    }
+    try {
+        $wc = New-Object System.Net.WebClient
+        $wc.DownloadFile($Url, $Dest)
+    } finally {
+        [Net.ServicePointManager]::SecurityProtocol = $origProtocol
+        [Net.ServicePointManager]::ServerCertificateValidationCallback = $origCallback
+    }
+}
+
+# ------------------------------------------------------------------
 # Architecture detection
 # ------------------------------------------------------------------
 $Arch = switch ($env:PROCESSOR_ARCHITECTURE) {
@@ -40,18 +78,7 @@ if ($Arch -eq "x86_64") {
         Write-Host "DLV:      already present at $DlvDest (use -Force to re-download)"
     } else {
         Write-Host "DLV:      downloading $DlvVersion..."
-        # mat.unical.it uses an expired TLS certificate and requires TLS 1.2.
-        # Windows PowerShell 5 defaults to TLS 1.0/1.1, so both must be overridden.
-        $origCallback = [Net.ServicePointManager]::ServerCertificateValidationCallback
-        $origProtocol = [Net.ServicePointManager]::SecurityProtocol
-        [Net.ServicePointManager]::ServerCertificateValidationCallback = { $true }
-        [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
-        try {
-            Invoke-WebRequest -Uri $DlvUrl -OutFile $DlvDest -UseBasicParsing
-        } finally {
-            [Net.ServicePointManager]::ServerCertificateValidationCallback = $origCallback
-            [Net.ServicePointManager]::SecurityProtocol = $origProtocol
-        }
+        Get-File -Url $DlvUrl -Dest $DlvDest -SkipCertCheck
         Write-Host "          -> $DlvDest"
     }
 } else {
@@ -80,7 +107,7 @@ if ((Test-Path $OxigraphDest) -and -not $Force) {
     Write-Host "Oxigraph: already present at $OxigraphDest (use -Force to re-download)"
 } else {
     Write-Host "Oxigraph: downloading $OxigraphTag..."
-    Invoke-WebRequest -Uri $OxigraphUrl -OutFile $OxigraphDest -UseBasicParsing
+    Get-File -Url $OxigraphUrl -Dest $OxigraphDest
     Write-Host "          -> $OxigraphDest"
 }
 
