@@ -6,6 +6,16 @@ A validator for SHACL using Well-founded semantics.
 Experimental support for extensions of SHACL with so-called rule sets. 
 
 ## Usage
+
+When running against a given RDF dataset with constraints:
+
+```
+./shawellRules --shaclDoc <location to a SHACL document, in Turtle format> --ruleSet <location to a SHACL ruleset>
+```
+
+
+When running against a given SPARQL endpoint:
+
 ```
 ./shawellRules --endpoint <URL to a Sparql endpoint> --shaclDoc <location to a SHACL document, in Turtle format> --ruleSet <location to a SHACL ruleset>
 ```
