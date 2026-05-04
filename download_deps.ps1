@@ -51,7 +51,7 @@ if ($Arch -eq "x86_64") {
         Write-Host "          -> $DlvDest"
     }
 } else {
-    Write-Warning "DLV has no Windows ARM64 binary — skipping DLV download."
+    Write-Warning "DLV has no Windows ARM64 binary - skipping DLV download."
 }
 
 # ------------------------------------------------------------------
