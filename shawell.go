@@ -687,23 +687,34 @@ func binaryExists(path string) bool {
 	return err == nil
 }
 
-// findDepScript searches for download_deps.sh next to the running executable
-// first, then in the current working directory.
-func findDepScript() (string, error) {
-	if exe, err := os.Executable(); err == nil {
-		candidate := filepath.Join(filepath.Dir(exe), "download_deps.sh")
-		if _, err := os.Stat(candidate); err == nil {
-			return candidate, nil
+// findDepScript searches for the appropriate dependency-download script next to
+// the running executable, then in the current working directory.
+// On Windows it looks for download_deps.ps1; on all other platforms download_deps.sh.
+// Returns the script path and the interpreter command to run it with.
+func findDepScript() (script, interpreter string, err error) {
+	var name string
+	if runtime.GOOS == "windows" {
+		name = "download_deps.ps1"
+		interpreter = "powershell"
+	} else {
+		name = "download_deps.sh"
+		interpreter = "bash"
+	}
+
+	if exe, exeErr := os.Executable(); exeErr == nil {
+		candidate := filepath.Join(filepath.Dir(exe), name)
+		if _, statErr := os.Stat(candidate); statErr == nil {
+			return candidate, interpreter, nil
 		}
 	}
-	if _, err := os.Stat("download_deps.sh"); err == nil {
-		return "download_deps.sh", nil
+	if _, statErr := os.Stat(name); statErr == nil {
+		return name, interpreter, nil
 	}
-	return "", fmt.Errorf("download_deps.sh not found next to executable or in working directory")
+	return "", "", fmt.Errorf("%s not found next to executable or in working directory", name)
 }
 
 // ensureDependencies checks whether the required binaries are present and, if
-// any are missing, locates and runs download_deps.sh to fetch them.
+// any are missing, locates and runs the platform-appropriate download script.
 func ensureDependencies(needOxigraph bool) {
 	dlvMissing := !binaryExists(dlv)
 	oxiMissing := needOxigraph && func() bool {
@@ -715,19 +726,32 @@ func ensureDependencies(needOxigraph bool) {
 		return
 	}
 
-	script, err := findDepScript()
+	script, interpreter, err := findDepScript()
 	if err != nil {
 		return // let execution continue; the real error will surface later
 	}
 
-	bashPath, err := exec.LookPath("bash")
+	interpPath, err := exec.LookPath(interpreter)
 	if err != nil {
-		fmt.Fprintln(os.Stderr, "Dependencies missing. Run download_deps.sh manually to set them up.")
-		return
+		// Try the alternative PowerShell executable name on Windows
+		if runtime.GOOS == "windows" {
+			interpPath, err = exec.LookPath("pwsh")
+		}
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "Dependencies missing. Run %s manually to set them up.\n", script)
+			return
+		}
+	}
+
+	var cmd *exec.Cmd
+	if runtime.GOOS == "windows" {
+		// -ExecutionPolicy Bypass allows running unsigned local scripts
+		cmd = exec.Command(interpPath, "-ExecutionPolicy", "Bypass", "-File", script)
+	} else {
+		cmd = exec.Command(interpPath, script)
 	}
 
 	fmt.Println("Missing dependencies detected — running", script)
-	cmd := exec.Command(bashPath, script)
 	cmd.Stdout = os.Stdout
 	cmd.Stderr = os.Stderr
 	if err := cmd.Run(); err != nil {
