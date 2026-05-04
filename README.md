@@ -76,17 +76,7 @@ chmod +x bin/oxigraph
 
 The tool also accepts an `oxigraph` binary anywhere on your `PATH`, so a system-wide install works equally well.
 
-### Automatic mode: `--local`
-
-When both the data and the shapes are contained in a single SHACL document (i.e. `--dataIncluded` applies), you can skip setting up a server entirely. The `--local` flag starts a temporary Oxigraph instance automatically, loads the document, runs validation, and shuts Oxigraph down when done:
-
-```bash
-./shawellRules --local --dataIncluded --shaclDoc <path/to/document.ttl>
-```
-
-This requires the Oxigraph binary to be present at `bin/oxigraph` or on your `PATH`.
-
-### Manual mode: external Oxigraph server
+#### Manual mode: external Oxigraph server
 
 If you want to keep the store running between invocations, start Oxigraph manually first:
 
