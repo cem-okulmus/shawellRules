@@ -36,9 +36,8 @@ OS=""
 ARCH=""
 
 case "$(uname -s)" in
-    Linux*)             OS="linux"   ;;
-    Darwin*)            OS="macos"   ;;
-    CYGWIN*|MINGW*|MSYS*) OS="windows" ;;
+    Linux*)  OS="linux"  ;;
+    Darwin*) OS="macos"  ;;
     *)
         echo "ERROR: unsupported OS '$(uname -s)'" >&2
         exit 1
@@ -71,13 +70,6 @@ case "${OS}-${ARCH}" in
         ;;
     macos-x86_64)   DLV_URL="${DLV_BASE}/dlv-${DLV_VERSION}-macos-x86_64" ;;
     macos-arm64)    DLV_URL="${DLV_BASE}/dlv-${DLV_VERSION}-arm64" ;;
-    windows-x86_64)
-        DLV_URL="${DLV_BASE}/dlv-${DLV_VERSION}-win64.exe"
-        DLV_DEST="${BIN_DIR}/dlv.exe"
-        ;;
-    windows-arm64)
-        echo "WARNING: DLV has no Windows ARM64 binary — skipping DLV download." >&2
-        ;;
 esac
 
 if [[ -n "${DLV_URL}" ]]; then
@@ -120,14 +112,6 @@ case "${OS}-${ARCH}" in
     linux-arm64)    OXIGRAPH_ASSET="oxigraph_${OXIGRAPH_TAG}_aarch64_linux_gnu" ;;
     macos-x86_64)   OXIGRAPH_ASSET="oxigraph_${OXIGRAPH_TAG}_x86_64_apple" ;;
     macos-arm64)    OXIGRAPH_ASSET="oxigraph_${OXIGRAPH_TAG}_aarch64_apple" ;;
-    windows-x86_64)
-        OXIGRAPH_ASSET="oxigraph_${OXIGRAPH_TAG}_x86_64_windows_msvc.exe"
-        OXIGRAPH_DEST="${BIN_DIR}/oxigraph.exe"
-        ;;
-    windows-arm64)
-        OXIGRAPH_ASSET="oxigraph_${OXIGRAPH_TAG}_aarch64_windows_msvc.exe"
-        OXIGRAPH_DEST="${BIN_DIR}/oxigraph.exe"
-        ;;
     *)
         echo "ERROR: no Oxigraph binary for ${OS}/${ARCH}" >&2
         exit 1
@@ -147,12 +131,6 @@ fi
 
 echo ""
 echo "Done. Dependencies ready in ${BIN_DIR}/"
-
-if [[ "${OS}" == "windows" ]]; then
-    echo ""
-    echo "NOTE (Windows): shawell defaults to 'bin/dlv'. Pass -dlv bin/dlv.exe"
-    echo "                explicitly when running shawell on Windows."
-fi
 
 if [[ "${OS}" == "macos" ]]; then
     echo ""
