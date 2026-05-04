@@ -54,13 +54,13 @@ go build
 There is an included script to automatically download the needed binaries. If the user wishes to download the needed binaries themselves, for example to use a different version, it's explaind below how to do so.
 
 
-## Support for recursive SHACL
-Currently, shaWell uses the solver DLV to compute well-founded models in the presence of recursion. The most recent versions of DLV can be found [here](https://dlv.demacs.unical.it/home). The tool expects by default that the binary to dlv is present in a local "bin/" subfolder and simply named "dlv". This can be overridden via the optional `--dlv` flag, which expects the location to a DLV binary.
+## Using DLV to evalute recursive SHACL
+Currently, this tools uses the solver DLV to compute well-founded models in the presence of recursion. The most recent versions of DLV can be found [here](https://dlv.demacs.unical.it/home). The tool expects by default that the binary to dlv is present in a local "bin/" subfolder and simply named "dlv". This can be overridden via the optional `--dlv` flag, which expects the location to a DLV binary.
 
 
 ## Using Oxigraph as a SPARQL endpoint
 
-[Oxigraph](https://github.com/oxigraph/oxigraph) is a lightweight, self-contained SPARQL 1.1 triple store that can be used in place of a SPARQL endpoint (shaWell has been tested against such as GraphDB, but in theory works on any SPARQL endpoint).
+[Oxigraph](https://github.com/oxigraph/oxigraph) is a lightweight, self-contained SPARQL 1.1 triple store that can be used in place of a SPARQL endpoint (this tools has been tested against such as GraphDB, but in theory works on any SPARQL endpoint).
 
 ### Downloading Oxigraph
 
