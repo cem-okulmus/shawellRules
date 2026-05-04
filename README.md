@@ -3,7 +3,7 @@
 
 
 A validator for SHACL using Well-founded semantics.
-Experimental support for extensions of SHACL with so-called rule sets. 
+Experimental support for extensions of SHACL with so-called rule sets.  The syntax for the rule sets that this tool accepts is explained by example below.
 
 ## Usage
 
