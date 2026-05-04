@@ -5,6 +5,16 @@
 A validator for SHACL using Well-founded semantics.
 Experimental support for extensions of SHACL with so-called rule sets.  The syntax for the rule sets that this tool accepts is explained by example below.
 
+## Contents
+
+- [Usage](#usage)
+- [Flags](#flags)
+- [How to Build](#how-to-build)
+- [Using DLV to evaluate recursive SHACL](#using-dlv-to-evalute-recursive-shacl)
+- [Using Oxigraph as a SPARQL endpoint](#using-oxigraph-as-a-sparql-endpoint)
+- [Rule Set Syntax](#rule-set-syntax)
+
+
 ## Usage
 
 When running against a given RDF dataset with constraints:
