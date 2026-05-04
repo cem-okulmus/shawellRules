@@ -131,9 +131,9 @@ Two kinds of atoms can appear in both rule heads and rule bodies and can be free
 ?s ex:path ?o        # bare form
 ```
 
-Each position may be a variable (`?name`), a full IRI (`<http://...>`), a prefixed name (`prefix:local`), or a literal (string `"..."`, number, or boolean).
+The object position may be a variable (`?name`), a full IRI (`<http://...>`), a prefixed name (`prefix:local`), or a literal (string `"..."`, number, or boolean). The predicate position can only be an IRI, and the subject position can be a variable or an IRI.
 
-**General atoms** use a functor-style notation `predicate(arg1, arg2, ...)` and can carry any number of arguments:
+**General atoms** use a functor-style notation `predicate(arg1, arg2, ...)`. General atoms are intended to allow higher-arity atoms in the rule set, meaning that they and can carry any number of arguments:
 
 ```
 ex:GoodGrade(?e)             # unary – shape membership test
@@ -197,8 +197,9 @@ PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
 (?a ex:ancestorOf ?b) :- (?a ex:parentOf ?b) .
 (?a ex:ancestorOf ?b) :- (?a ex:ancestorOf ?c), (?c ex:ancestorOf ?b) .
 
-# Mark anyone without a recorded parent as an orphan
+# Mark anyone without a recorded parent, and satisfying someProperty, as an orphan
 (?x ex:orphan ?x) :-
     (?x rdf:type ex:Person),
+    ex:someProperty(?x),
     NOT { (?y ex:parentOf ?x) } .
 ```
