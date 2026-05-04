@@ -141,7 +141,7 @@ Two kinds of atoms can appear in both rule heads and rule bodies and can be free
 ?s ex:path ?o        # bare form
 ```
 
-The object position may be a variable (`?name`), a full IRI (`<http://...>`), a prefixed name (`prefix:local`), or a literal (string `"..."`, number, or boolean). The predicate position can only be an IRI, and the subject position can be a variable or an IRI.
+The object position may be a variable (`?name`), an IRI, either in full (`<http://...>`) or prefixed form (`prefix:local`), or a literal (string `"..."`, number, or boolean). The predicate position can only be an IRI, and the subject position can be a variable or an IRI.
 
 **General atoms** use a functor-style notation `predicate(arg1, arg2, ...)`. General atoms are intended to allow higher-arity atoms in the rule set, meaning that they and can carry any number of arguments:
 
