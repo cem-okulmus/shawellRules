@@ -99,3 +99,113 @@ Then point shaWell at its endpoints:
   --endpointUpdate http://127.0.0.1:7878/update \
   --shaclDoc <path/to/document.ttl>
 ```
+
+## Rule Set Syntax
+
+A rule set is a plain-text file (conventionally `.lp`) containing optional prefix declarations followed by one or more inference rules. Rules cause shaWell to derive new RDF triples, which are then inserted into the data graph and re-validated. By default this process iterates to a fixpoint; with `--stratified` the rules are evaluated in explicitly ordered strata instead.
+
+### Prefix Declarations
+
+Namespace prefixes follow the SPARQL/Turtle convention and may appear anywhere before the rules that use them.
+
+```
+PREFIX ex:  <http://example.com/>
+PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+```
+
+### Rules
+
+Each rule ends with a period (`.`). A rule with no body is a **fact** — a ground triple asserted unconditionally:
+
+```
+(ex:a ex:childOf ex:b) .
+```
+
+A rule with a body uses `:-` to separate head from body. The body is a comma-separated list of atoms:
+
+```
+(?x ex:childOf ?y) :- (?y ex:fatherOf ?x) .
+```
+
+### Atom Types
+
+Two kinds of atoms can appear in both rule heads and rule bodies and can be freely mixed in the same rule.
+
+**Triple atoms** encode an RDF triple `(subject predicate object)`. Parentheses are optional:
+
+```
+(?s ex:path ?o)      # parenthesised form (preferred)
+?s ex:path ?o        # bare form
+```
+
+Each position may be a variable (`?name`), a full IRI (`<http://...>`), a prefixed name (`prefix:local`), or a literal (string `"..."`, number, or boolean).
+
+**General atoms** use a functor-style notation `predicate(arg1, arg2, ...)` and can carry any number of arguments:
+
+```
+ex:GoodGrade(?e)             # unary – shape membership test
+ex:compute(?x, ?y, ?z)       # higher-arity
+```
+
+When the predicate IRI matches a named shape in the shapes document, a general atom acts as a **shape membership test**: it holds for every node that satisfies that shape. This lets rules read the results of SHACL validation directly.
+
+Both atom types can be mixed freely in the same body:
+
+```
+PREFIX ex: <http://example.com/>
+
+(?e ex:hasPassed ?c) :-
+    (?e ex:student ?s),       # triple atom
+    (?e ex:course  ?c),       # triple atom
+    (?e ex:grade   "passed"), # triple atom
+    ex:GoodGrade(?e) .        # general atom – ?e must satisfy ex:GoodGrade
+```
+
+### Negation
+
+The body may contain one or more `NOT { ... }` blocks. The atoms inside must all be *false* for the rule to fire:
+
+```
+(?x ex:orphan ?x) :-
+    (?x rdf:type ex:Person),
+    NOT { (?y ex:parentOf ?x) } .
+```
+
+### Comments
+
+Line comments may use `#`, `//`, or `%`:
+
+```
+# This is a comment
+// So is this
+% And this
+```
+
+### Stratified Evaluation
+
+When `--stratified` is used, every rule must carry a stratum annotation `[N]` (a positive integer) immediately before its head. Rules in stratum 1 are evaluated first, rules in stratum 2 next, and so on. Each stratum runs to completion before the next begins.
+
+```
+PREFIX ex: <http://example.com/>
+
+[1] (?x ex:p ?y) :- (?x ex:ssn ?y), NOT { (?x ex:t ?y) } .
+[2] (?x ex:q ?y) :- (?x ex:p ?y) .
+```
+
+Without `--stratified`, rule evaluation iterates to a global fixpoint and stratum annotations are ignored.
+
+### Complete Example
+
+```
+PREFIX ex:  <http://example.com/>
+PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
+
+# Derive ancestry transitively
+(?a ex:ancestorOf ?b) :- (?a ex:parentOf ?b) .
+(?a ex:ancestorOf ?b) :- (?a ex:ancestorOf ?c), (?c ex:ancestorOf ?b) .
+
+# Mark anyone without a recorded parent as an orphan
+(?x ex:orphan ?x) :-
+    (?x rdf:type ex:Person),
+    NOT { (?y ex:parentOf ?x) } .
+```
