@@ -134,7 +134,7 @@ A rule with a body uses `:-` to separate head from body. The body is a comma-sep
 
 Two kinds of atoms can appear in both rule heads and rule bodies and can be freely mixed in the same rule.
 
-**Triple atoms** encode an RDF triple `(subject predicate object)`.  Predicates in atom triple must be constants. Given a graph, shawellRules will extract all needed facts for the evaluation of atom triples. **Atom triples in the head of rules, will produce new edges to extend the graph**.   Parentheses are optional:
+**Triple atoms** encode an RDF triple `(subject predicate object)`.  Predicates in atom triple must be constants. Given a graph, shawellRules will extract all needed facts for the evaluation of atom triples. *Atom triples in the head of rules will produce new edges to extend the graph*.   Parentheses are optional:
 
 ```
 (?s ex:path ?o)      # parenthesised form (preferred)
@@ -150,7 +150,7 @@ ex:GoodGrade(?e)             # unary – shape membership test
 ex:compute(?x, ?y, ?z)       # higher-arity
 ```
 
-When the predicate IRI matches a named shape in the shapes document, a general atom acts as a **shape membership test**: it holds for every node that satisfies that shape. This lets rules read the results of SHACL validation directly.
+When the predicate IRI matches a named shape in the shapes document, a general atom acts as a *shape membership test*: it holds for every node that satisfies that shape. This lets rules read the results of SHACL validation directly.
 
 Both atom types can be mixed freely in the same body:
 
