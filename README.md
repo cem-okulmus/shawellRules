@@ -10,7 +10,7 @@ Experimental support for extensions of SHACL with so-called rule sets.  The synt
 - [Usage](#usage)
 - [Flags](#flags)
 - [How to Build](#how-to-build)
-- [Using DLV to evaluate recursive SHACL](#using-dlv-to-evaluate-recursive-shacl)
+- [Using DLV to evaluate recursive SHACL and SHACL with rule sets](#using-dlv-to-evaluate-recursive-shacl)
 - [Using Oxigraph as a SPARQL endpoint](#using-oxigraph-as-a-sparql-endpoint)
 - [Rule Set Syntax](#rule-set-syntax)
 
@@ -64,15 +64,15 @@ go build
 There is an included script to automatically download the needed binaries. If the user wishes to download the needed binaries themselves, for example to use a different version, it's explained below how to do so.
 
 
-## Using DLV to evaluate recursive SHACL
-Currently, this tool uses the solver DLV to compute well-founded models in the presence of recursion. The most recent versions of DLV can be found [here](https://dlv.demacs.unical.it/home). The tool expects by default that the binary to dlv is present in a local "bin/" subfolder and simply named "dlv". This can be overridden via the optional `--dlv` flag, which expects the location to a DLV binary.
+## Using DLV to evaluate recursive SHACL and SHACL with rule sets
+Currently, this tool uses the solver DLV to compute well-founded models in the presence of recursion and/or rule sets. The most recent versions of DLV can be found [here](https://dlv.demacs.unical.it/home), if one wishes to download it manually, otherwise the tool can also do so when it detects a missing binary. The tool expects by default that the binary to dlv is present in a local "bin/" subfolder and simply named "dlv". This can be overridden via the optional `--dlv` flag, which expects the location to a DLV binary.
 
 
 ## Using Oxigraph as a SPARQL endpoint
 
 [Oxigraph](https://github.com/oxigraph/oxigraph) is a lightweight, self-contained SPARQL 1.1 triple store that can be used in place of a SPARQL endpoint (this tool has been tested against such as GraphDB, but in theory works on any SPARQL endpoint).
 
-### Downloading Oxigraph
+### Manually Downloading Oxigraph
 
 Pre-built binaries are available on the [Oxigraph releases page](https://github.com/oxigraph/oxigraph/releases). Download the binary that matches your platform (e.g. `oxigraph_linux_x86_64` on 64-bit Linux) and place it under `bin/oxigraph`:
 
@@ -84,7 +84,7 @@ curl -L "https://github.com/oxigraph/oxigraph/releases/download/v${VERSION}/oxig
 chmod +x bin/oxigraph
 ```
 
-The tool also accepts an `oxigraph` binary anywhere on your `PATH`, so a system-wide install works equally well.
+The tool also accepts an `oxigraph` binary anywhere on your `PATH`, so a system-wide install works equally well. Manually downloading is optional, since the tool, as with dlv, can detect when the oxigraph binary is missing (or not in the right directory and name), and initiate the script to download all missing binaries automatically.
 
 #### Manual mode: external Oxigraph server
 
