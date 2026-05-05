@@ -35,8 +35,6 @@ type dependency struct {
 	max       int           // used by qualifiedValueShape
 }
 
-var Empty struct{}
-
 type ShaclDocument struct {
 	shapeNames    map[string]Shape           // used to unwind references to shapes
 	condAnswers   map[string]Table[rdf.Term] // for each NodeShape, its (un)conditional answer
@@ -128,7 +126,7 @@ func GetSubjectFromTriples(triples []*rdf.Triple) (subjects []rdf.Term) {
 // GetNodeTerms returns all terms that appear in the SHACL document as the subject of a triple
 // appearing inside a SHACL node shape.
 func GetNodeTerms(graph *rdf.Graph) []rdf.Term {
-	out := GetSubjectFromTriples(graph.All(nil, ResA, decode(_sh+"NodeShape")))
+	out := GetSubjectFromTriples(graph.All(nil, decode(_rdf+"type"), decode(_sh+"NodeShape")))
 
 	out = append(out, GetSubjectFromTriples(graph.All(nil, decode(_sh+"targetClass"), nil))...)
 	out = append(out, GetSubjectFromTriples(graph.All(nil, decode(_sh+"targetNode"), nil))...)

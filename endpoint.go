@@ -3,34 +3,13 @@ package main
 import (
 	"errors"
 	"fmt"
-	"sort"
 	"strings"
 	"time"
 
 	rdf "github.com/cem-okulmus/rdf2go-1"
 
-	"golang.org/x/exp/constraints"
-
 	"github.com/knakk/sparql"
 )
-
-// SortedGeneric returns the intersection of two sorted slices a and b.
-// The result contains only elements that appear in both slices.
-// Both input slices must be sorted in ascending order.
-func SortedGeneric[T constraints.Ordered](a []T, b []T) []T {
-	set := make([]T, 0)
-
-	for _, v := range a {
-		idx := sort.Search(len(b), func(i int) bool {
-			return b[i] >= v
-		})
-		if idx < len(b) && b[idx] == v {
-			set = append(set, v)
-		}
-	}
-
-	return set
-}
 
 type endpoint interface {
 	Answer(ns Shape, target []SparqlQueryFlat) Table[rdf.Term]

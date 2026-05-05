@@ -159,8 +159,6 @@ func abbr(in string) string {
 	return in
 }
 
-var ResA = decode(_rdf + "type")
-
 type timeComposer struct {
 	times []labelTime
 }

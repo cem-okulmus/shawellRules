@@ -79,25 +79,6 @@ func (t RuleTerm) String() string {
 	return t.Value
 }
 
-// triplePatternTerms holds the three terms of a triple.
-type triplePatternTerms struct {
-	Subject   RuleTerm
-	Predicate RuleTerm
-	Object    RuleTerm
-}
-
-// TriplePattern is an (subject, predicate, object) triple where any position
-// may be a variable. It functions as both a triple template (head) and a triple
-// pattern element (body).
-type TriplePattern struct {
-	triplePatternTerms
-}
-
-// String returns the LP notation: (?s ex:p ?o)
-func (t TriplePattern) String() string {
-	return fmt.Sprintf("(%s %s %s)", t.Subject, t.Predicate, t.Object)
-}
-
 // AtomKind distinguishes triple atoms from general higher-arity atoms.
 type AtomKind int
 

@@ -402,3 +402,18 @@ func TestLPMatchesUnwinding(t *testing.T) {
 
 	green.Println("Logic Program and Unwinding produce _exactly_ same result.")
 }
+
+func TestLPMatchesUnwindingOxigraph(t *testing.T) {
+	earlUnwind := ComplianceOxigraph(t, false)
+
+	earlLP := ComplianceOxigraph(t, true)
+
+	green := color.New(color.FgGreen)
+	red := color.New(color.FgRed)
+
+	if earlLP.String() != earlUnwind.String() {
+		t.Error(red.Sprint(" Logic Program Translation and Unwinding do not produce same EARL (Oxigraph)."))
+	}
+
+	green.Println("Logic Program and Unwinding produce _exactly_ same result (Oxigraph).")
+}
