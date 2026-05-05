@@ -655,7 +655,7 @@ func answerShacl(ep *SparqlEndpoint, parsedDoc ShaclDocument, ruleSet *RuleSet, 
 		vrOutFile.WriteString(actual.String())
 	}
 
-	if !silent {
+	if config.timer {
 		fmt.Println("\n\nTime Composition:")
 		fmt.Println(c)
 	}
@@ -672,6 +672,7 @@ type config struct {
 	onlyLP      bool
 	onlyQueries bool
 	stratified  bool
+	timer       bool
 }
 
 // binaryExists reports whether the binary at path is reachable — stat for paths
@@ -778,6 +779,7 @@ type cliOptions struct {
 	Stratified        bool           `short:"T" long:"stratified"         description:"Use stratified evaluation: each rule and shape must carry a [N]/sw:stratum annotation; strata are evaluated in order 1..N instead of iterating to fixpoint."`
 	DemoOutputLP      bool           `short:"L" long:"demoOutputLP"       description:"Outputs only the produced LPs."`
 	DemoOutputQueries bool           `short:"Q" long:"demoOutputQueries"  description:"Outputs only the produced SPARQL queries."`
+	Timer             bool           `            long:"timer"             description:"Print time composition after validation."`
 	Completion        string         `short:"c" long:"completion"         description:"Output a shell completion setup script and exit." choice:"bash" choice:"zsh" choice:"fish"`
 }
 
@@ -999,6 +1001,7 @@ func main() {
 		onlyLP:      opts.DemoOutputLP,
 		onlyQueries: opts.DemoOutputQueries,
 		stratified:  opts.Stratified,
+		timer:       opts.Timer,
 	}
 
 	// Main Routine

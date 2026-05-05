@@ -315,6 +315,12 @@ func DecodedString(encoded string) string {
 	return abbr(encoded)
 }
 
+var (
+	qual    int = 1
+	xoneVar int = 1
+	orVar   int = 1
+)
+
 // TODO expandRules needs to be heavily rewritten.
 // It creates a set of rules that together ensure
 // that a given shape name can be derived. The current
@@ -329,12 +335,6 @@ func expandRules(valuesSlice []rdf.Term, indices []int, deps []dependency, heade
 	// for i := range valuesSlice {
 	// 	valuesSlice[i] = "\"" + valuesSlice[i] + "\""
 	// }
-
-	var (
-		qual    int = 1
-		xoneVar int = 1
-		orVar   int = 1
-	)
 
 	head := fmt.Sprint(header, "(", element, ")")
 
