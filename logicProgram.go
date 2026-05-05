@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"os"
 	"os/exec"
 	"runtime"
 	"sort"
@@ -246,10 +247,21 @@ func (p serialisedProgram) runDLV(debug bool, nofacts bool) (DLVOutput, bool) {
 	outLP := p.String()
 	cmd.Stdin = strings.NewReader(outLP)
 
-	out, err := cmd.Output()
-	check(err)
-
+	out, err := cmd.CombinedOutput()
 	outString := string(out)
+
+	if strings.Contains(outString, "INCOHERENT") {
+		fmt.Fprintln(os.Stderr, "DLV semantic error: the logic program is incoherent (no model exists).")
+		fmt.Fprintln(os.Stderr, "DLV output:\n", outString)
+		os.Exit(1)
+	}
+	if strings.Contains(outString, "Safety Error") {
+		fmt.Fprintln(os.Stderr, "DLV semantic error: safety violation detected (a variable appears only under negation without a positive occurrence).")
+		fmt.Fprintln(os.Stderr, "DLV output:\n", outString)
+		os.Exit(1)
+	}
+
+	check(err)
 
 	if debug {
 		fmt.Println("----\n\n", DecodedString(outString), "\n\n-------")
