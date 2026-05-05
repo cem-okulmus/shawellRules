@@ -1468,9 +1468,9 @@ const (
 // PropertyPairConstraint represents a SHACL property pair constraint
 // (sh:equals, sh:disjoint, sh:lessThan, sh:lessThanOrEquals).
 type PropertyPairConstraint struct {
-	pp   PropertyPair
-	term rdf2go.Term
-	id   int64 // used to create unique references in Sparql translation
+	pp        PropertyPair
+	otherPath PropertyPath // for sh:equals, may be any PropertyPath; others are always SimplePath
+	id        int64        // used to create unique references in Sparql translation
 }
 
 func (v PropertyPairConstraint) GetSubConstraints() []Constraint {
@@ -1559,13 +1559,13 @@ func (v PropertyPairConstraint) SparqlCheck(ep endpoint, obj string, path Proper
 func (v PropertyPairConstraint) String() string {
 	switch v.pp {
 	case equals:
-		return fmt.Sprint(_sh, "equals ", v.term)
+		return fmt.Sprint(_sh, "equals ", v.otherPath.PropertyString())
 	case disjoint:
-		return fmt.Sprint(_sh, "disjoint ", v.term)
+		return fmt.Sprint(_sh, "disjoint ", v.otherPath.PropertyString())
 	case lessThan:
-		return fmt.Sprint(_sh, "lessThan ", v.term)
+		return fmt.Sprint(_sh, "lessThan ", v.otherPath.PropertyString())
 	}
-	return fmt.Sprint(_sh, "lessThanOrEquals ", v.term)
+	return fmt.Sprint(_sh, "lessThanOrEquals ", v.otherPath.PropertyString())
 }
 
 // SparqlBody produces the statements to be added to the body of a Sparql query
@@ -1579,7 +1579,7 @@ func (v PropertyPairConstraint) SparqlBody(obj string, path PropertyPath) (out s
 
 	switch v.pp {
 	case equals: // Universal Property: set equality between value nodes and objects reachable via equals
-		other := v.term.String()
+		other := v.otherPath.PropertyString()
 		if path != nil {
 
 			// implemented via two not exists: one testing that A ⊆ B and another testing B ⊆ A
@@ -1592,7 +1592,7 @@ func (v PropertyPairConstraint) SparqlBody(obj string, path PropertyPath) (out s
 		}
 
 	case disjoint: // Universal Property: set of value nodes and those reachable by disjoint must be distinct
-		other := v.term.String()
+		other := v.otherPath.PropertyString()
 		if path != nil {
 			// implemented via one exists: one testing that A∩B = ∅
 			out = fmt.Sprint("FILTER NOT EXISTS { ?sub ", path.PropertyString(), " ", uniqObj, " . ?sub ", other, " ", uniqObj, " . } .")
@@ -1605,7 +1605,7 @@ func (v PropertyPairConstraint) SparqlBody(obj string, path PropertyPath) (out s
 		// 	log.Panicln("Standard Violating and unsupported use of sh:lessThan inside  NodeShapde.")
 		// }
 
-		other := v.term.String()
+		other := v.otherPath.PropertyString()
 
 		// implemented via one exists: one testing that A∩B = ∅
 		out = fmt.Sprint("FILTER NOT EXISTS { ?sub ", path.PropertyString(), " ", uniqObj, " . ?sub ", other, " ", uniqObj, "B . BIND ( ", uniqObj, " < ", uniqObj, "B AS ?result", v.id, ") .  FILTER (!bound(?result", v.id, ") || !(?result", v.id, ")) .  } .")
@@ -1613,7 +1613,7 @@ func (v PropertyPairConstraint) SparqlBody(obj string, path PropertyPath) (out s
 		// if path == nil {
 		// 	log.Panicln("Standard Violating and unsupported use of sh:lessThanOrEquals inside  NodeShapde.")
 		// }
-		other := v.term.String()
+		other := v.otherPath.PropertyString()
 
 		// implemented via one exists: one testing that A∩B = ∅
 		out = fmt.Sprint("FILTER NOT EXISTS { ?sub ", path.PropertyString(), " ", uniqObj, " . ?sub ", other, " ", uniqObj, "B . BIND ( ", uniqObj, " <= ", uniqObj, "B AS ?result", v.id, ") .  FILTER (!bound(?result", v.id, ") || !(?result", v.id, ")) .  } .")
@@ -1633,7 +1633,7 @@ func (v PropertyPairConstraint) SparqlBodyValidation(obj string, path PropertyPa
 
 	switch v.pp {
 	case equals: // Universal Property: set equality between value nodes and objects reachable via equals
-		other := v.term.String()
+		other := v.otherPath.PropertyString()
 		if path != nil {
 
 			// implemented via two not exists: one testing that A ⊆ B and another testing B ⊆ A
@@ -1650,7 +1650,7 @@ func (v PropertyPairConstraint) SparqlBodyValidation(obj string, path PropertyPa
 		}
 
 	case disjoint: // Universal Property: set of value nodes and those reachable by disjoint must be distinct
-		other := v.term.String()
+		other := v.otherPath.PropertyString()
 		if path != nil {
 			// implemented via one exists: one testing that A∩B = ∅
 			out = fmt.Sprint("?sub ", path.PropertyString(), " ", uniqObj, " . ?sub ", other, " ", uniqObj, " .")
@@ -1663,7 +1663,7 @@ func (v PropertyPairConstraint) SparqlBodyValidation(obj string, path PropertyPa
 		// if path == nil {
 		// 	log.Panicln("Standard Violating and unsupported use of sh:lessThan inside  NodeShapde.")
 		// }
-		other := v.term.String()
+		other := v.otherPath.PropertyString()
 
 		// implemented via one exists: one testing that A∩B = ∅
 		// out = fmt.Sprint("?sub ", other, " ", uniqObj, " . FILTER( ", other, " <= ", obj, " ) .")
@@ -1673,7 +1673,7 @@ func (v PropertyPairConstraint) SparqlBodyValidation(obj string, path PropertyPa
 		// if path == nil {
 		// 	log.Panicln("Standard Violating and unsupported use of sh:lessThanOrEquals inside  NodeShapde.")
 		// }
-		other := v.term.String()
+		other := v.otherPath.PropertyString()
 
 		// implemented via one exists: one testing that A∩B = ∅
 		// out = fmt.Sprint("?sub ", other, " ", uniqObj, " . FILTER( ", other, " < ", obj, " )  .")
@@ -1692,17 +1692,22 @@ func ExtractPropertyPairConstraint(graph *rdf2go.Graph, triple *rdf2go.Triple) (
 	switch triple.Predicate.RawValue() {
 	case _sh + "equals":
 		out.pp = equals
+		out.otherPath, err = ExtractPropertyPath(graph, triple.Object)
+		if err != nil {
+			return out, err
+		}
 	case _sh + "disjoint":
 		out.pp = disjoint
+		out.otherPath = SimplePath{path: triple.Object}
 	case _sh + "lessThan":
 		out.pp = lessThan
+		out.otherPath = SimplePath{path: triple.Object}
 	case _sh + "lessThanOrEquals":
 		out.pp = lessThanOrEquals
+		out.otherPath = SimplePath{path: triple.Object}
 	default:
-		// log.Panicln("Triple is not proper property pair constr. ", triple)
 		return out, errors.New(fmt.Sprint("Triple is not proper property pair constr. ", triple))
 	}
-	out.term = triple.Object
 	out.id = id
 	return out, nil
 }

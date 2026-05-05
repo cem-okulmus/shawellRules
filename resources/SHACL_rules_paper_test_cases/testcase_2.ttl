@@ -1,0 +1,101 @@
+@prefix ex: <http://datashapes.org/sh/tests/rules/testcase_2.test#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# Students
+ex:ann  ex:class "2008"^^xsd:integer .
+ex:john ex:class "2010"^^xsd:integer .
+ex:lisa ex:class "2015"^^xsd:integer .
+ex:nick ex:class "2020"^^xsd:integer .
+
+
+# Courses
+ex:ann  rdf:type ex:Student .
+ex:john rdf:type ex:Student .
+ex:lisa  rdf:type ex:Student .
+ex:nick  rdf:type ex:Student .
+
+
+# Courses
+ex:cs101  rdf:type ex:Course .
+ex:alg102 rdf:type ex:Course .
+ex:db201  rdf:type ex:Course .
+ex:ml301  rdf:type ex:Course .
+
+# Prerequisites
+ex:cs101  ex:prereqs ex:alg102 .
+ex:cs101  ex:prereqs ex:db201  .
+ex:alg102 ex:prereqs ex:ml301  .
+ex:db201  ex:prereqs ex:ml301  .
+
+# Similar (symmetric — each pair asserted in both directions)
+ex:alg102 ex:similar ex:db201  .
+ex:db201  ex:similar ex:alg102 .
+ex:alg102 ex:similar ex:ml301  .
+ex:ml301  ex:similar ex:alg102 .
+ex:db201  ex:similar ex:ml301  .
+ex:ml301  ex:similar ex:db201  .
+
+# Enrollments
+ex:ann ex:enrolledIn [
+    ex:course ex:cs101  ;
+    ex:year   "2017"^^xsd:integer ;
+    ex:grade  "passed" ;
+] ;
+       ex:enrolledIn [
+    ex:course ex:alg102 ;
+    ex:year   "2018"^^xsd:integer ;
+    ex:grade  "passed" ;
+] ;
+       ex:enrolledIn [
+    ex:course ex:db201  ;
+    ex:year   "2018"^^xsd:integer ;
+    ex:grade  "passed" ;
+] ;
+       ex:enrolledIn [
+    ex:course ex:ml301  ;
+    ex:year   "2019"^^xsd:integer ;
+    ex:grade  "passed" ;
+] .
+
+ex:john ex:enrolledIn [
+    ex:course ex:cs101  ;
+    ex:year   "2010"^^xsd:integer ;
+    ex:grade  "passed" ;
+] ;
+        ex:enrolledIn [
+    ex:course ex:ml301  ;
+    ex:year   "2012"^^xsd:integer ;
+    ex:grade  "passed" ;
+] .
+
+ex:lisa ex:enrolledIn [
+    ex:course ex:alg102 ;
+    ex:year   "2015"^^xsd:integer ;
+    ex:grade  "passed" ;
+] .
+
+ex:nick ex:enrolledIn [
+    ex:course ex:cs101  ;
+    ex:year   "2020"^^xsd:integer ;
+    ex:grade  "passed" ;
+] .
+
+
+# Shapes 
+
+ex:ValidEnrollment
+	rdf:type sh:NodeShape ;  
+	sh:targetObjectsOf ex:enrolledIn ;
+	sh:property [
+		sh:path [
+			sh:alternativePath (
+				( ex:course ex:dependsOn  )
+				( [ sh:inversePath ex:enrolledIn ] ex:hasPassed )
+			) ;
+		]  ;
+		sh:equals  ( [ sh:inversePath ex:enrolledIn ] ex:hasPassed ) ;
+	] ;
+.
+
