@@ -1,4 +1,4 @@
-@prefix ex: <http://datashapes.org/sh/tests/core/complex/personexample.test#> .
+PREFIX ex: <http://datashapes.org/sh/tests/rules/testcase_1.test#>
 @prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
 @prefix sh: <http://www.w3.org/ns/shacl#> .
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
@@ -67,7 +67,7 @@ ex:john ex:enrolledIn [
         ex:enrolledIn [
     ex:course ex:ml301  ;
     ex:year   "2012"^^xsd:integer ;
-    ex:grade  "failed" ;
+    ex:grade  "passed" ;
 ] .
 
 ex:lisa ex:enrolledIn [
@@ -90,7 +90,7 @@ ex:ActiveSudent
     sh:targetClass ex:Student ;
     sh:or (
             [
-                sh:path ex:passed ;
+                sh:path ex:hasPassed ;
                 sh:minCount 3 ;
             ]
             [

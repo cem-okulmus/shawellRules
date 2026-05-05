@@ -6,7 +6,6 @@ require (
 	github.com/cem-okulmus/rdf2go-1 v0.1.6
 	github.com/fatih/color v1.15.0
 	github.com/knakk/rdf v0.0.0-20190304171630-8521bf4c5042
-	golang.org/x/exp v0.0.0-20230510235704-dd950f8aeaea
 )
 
 require (
