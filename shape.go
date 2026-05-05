@@ -960,7 +960,7 @@ func (s ShaclDocument) GetVRProperty(p *PropertyShape, ep endpoint, targetsFromP
 					}
 				}
 
-				if numSatisfied > 1 {
+				if numSatisfied != 1 {
 					report := ValidationResult{
 						focusNode:                 target,
 						pathName:                  p.path,
