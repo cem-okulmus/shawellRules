@@ -606,8 +606,8 @@ func TestParseRuleSet_IntegrationTest(t *testing.T) {
 // an RDF graph as input, in addition the RuleSet
 func TestParseRuleSet_IntegrationTest2(t *testing.T) {
 
-	testInputGraph := "resources/simple_SHACL_rules_tests" + "/grades_test" + ".ttl"
-	testInputRules := "resources/simple_SHACL_rules_tests" + "/grades_test" + ".lp"
+	testInputGraph := "resources/simple_SHACL_rules_tests/grades_test.ttl"
+	testInputRules := "resources/simple_SHACL_rules_tests/grades_test.lp"
 
 	actual := GeneralRulesTests(t, true, testInputGraph, testInputRules, false)
 
@@ -649,9 +649,9 @@ func TestParseRuleSet_IntegrationTest3(t *testing.T) {
 // Aims to test use_case_1: the hasPassed rule combined with the ActiveStudent shape,
 // which expects students to have ≥3 ex:passed triples OR class year > 2010.
 // ann (2008) and john (2010) violate the shape → dataset does not conform.
-func TestParseRuleSet_IntegrationTest_UseCase1(t *testing.T) {
-	testInputGraph := "resources/SHACL_rules_usecases/use_case_1.ttl"
-	testInputRules := "resources/SHACL_rules_usecases/use_case_1.lp"
+func TestParseRuleSet_IntegrationTest_TestCase1(t *testing.T) {
+	testInputGraph := "resources/SHACL_rules_paper_test_cases/testcase_1.ttl"
+	testInputRules := "resources/SHACL_rules_paper_test_cases/testcase_1.lp"
 
 	actual := GeneralRulesTests(t, false, testInputGraph, testInputRules, false)
 
