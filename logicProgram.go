@@ -217,7 +217,6 @@ func (d DLVOutput) ToTables() (out []Table[rdf.Term]) {
 	return out
 }
 
-
 // runDLV invokes DLV under well-founded semantics and returns the parsed output.
 // When debug is true the raw DLV output is printed, passed through DecodedString.
 func (p serialisedProgram) runDLV(debug bool, nofacts bool) (DLVOutput, bool) {
@@ -383,7 +382,6 @@ func expandRules(valuesSlice []rdf.Term, indices []int, deps []dependency, heade
 			if len(out) == 0 {
 				out = append(out, serialisedRule{head: head, body: bodyOr})
 			} else {
-				var newOut []serialisedRule
 			here:
 				for j := range out {
 					if len(out[j].body) == 0 {
@@ -391,7 +389,6 @@ func expandRules(valuesSlice []rdf.Term, indices []int, deps []dependency, heade
 					}
 					out[j].body = append(out[j].body, bodyOr...) // attach the orRules to all prior rules
 				}
-				out = newOut
 			}
 
 			// adding the value-specific or rules
