@@ -9,5 +9,4 @@ PREFIX xsd: <http://www.w3.org/2001/XMLSchema#>
 
 
 (?c ex:dependsOn ?p) :- (?p ex:prereqs ?c) .
-
-(?c ex:dependsOn ?p) :- (?p ex:prereqs ?c), (?x ex:hasPassed ?m),  (?m ex:dependsOn ?p) .
+(?c ex:dependsOn ?p) :- (?m ex:prereqs ?c), (?m ex:dependsOn ?p) .
