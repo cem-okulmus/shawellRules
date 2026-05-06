@@ -91,7 +91,7 @@ func freePort() (int, error) {
 	return l.Addr().(*net.TCPAddr).Port, nil
 }
 
-// waitForOxigraph polls the query endpoint until it responds successfully or 15 s elapse.
+// waitForOxigraph polls the query endpoint until it responds successfully or 15 seconds elapse.
 func waitForOxigraph(baseURL string) error {
 	deadline := time.Now().Add(15 * time.Second)
 	client := &http.Client{Timeout: 500 * time.Millisecond}

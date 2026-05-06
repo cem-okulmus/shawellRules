@@ -57,7 +57,7 @@ func (c CountingSubQuery) ProduceBody() string {
 type SparqlQuery struct {
 	head       []string
 	target     string   // make target explicit
-	body       []string // positive expressions that check for existance of some objects
+	body       []string // positive expressions that check for existence of some objects
 	group      []string
 	graph      string // if non-empty, then we query terms inside this named graph only
 	subqueries []CountingSubQuery
@@ -67,7 +67,7 @@ type SparqlQuery struct {
 // of aggregation is allowed, this is achieved by rewriting non-flattened SparqlQueries
 type SparqlQueryFlat struct {
 	head  string   // only a single attribute in the head
-	body  []string // positive expressions that check for existance of some objects
+	body  []string // positive expressions that check for existence of some objects
 	graph string   // if non-empty, then we query terms inside this named graph only
 }
 

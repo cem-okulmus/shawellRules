@@ -18,7 +18,7 @@ type ValidationReport struct {
 	dataGraph   rdf2go.Term // location of datagraph info
 	shapesGraph rdf2go.Term //  location of shapesGraph info
 	conforms    bool
-	results     []ValidationResult // resutls
+	results     []ValidationResult // results
 }
 
 // ExtractValidationReport extracts a validation report from an RDF graph conforming to the SHACL validation report ontology.
@@ -110,13 +110,13 @@ func ExtractValidationResult(sub rdf2go.Term, graph *rdf2go.Graph) (out *Validat
 	focusBindings := graph.All(sub, decode(_sh+"focusNode"), nil)
 	if len(focusBindings) != 1 {
 		allBindings := graph.All(sub, nil, nil)
-		return out, errors.New(fmt.Sprint(" invalid number of sh:focusNode tripes: ", len(focusBindings), " at sub ", sub, " all bindings ", allBindings))
+		return out, errors.New(fmt.Sprint(" invalid number of sh:focusNode triples: ", len(focusBindings), " at sub ", sub, " all bindings ", allBindings))
 	}
 	out.focusNode = focusBindings[0].Object
 
 	pathBinding := graph.All(sub, decode(_sh+"resultPath"), nil)
 	if len(pathBinding) > 1 {
-		return out, errors.New(fmt.Sprint(" invalid number of sh:resultPath tripes: ", len(focusBindings)))
+		return out, errors.New(fmt.Sprint(" invalid number of sh:resultPath triples: ", len(focusBindings)))
 	} else if len(pathBinding) == 1 {
 		out.pathName, err = ExtractPropertyPath(graph, pathBinding[0].Object)
 		if err != nil {
@@ -126,20 +126,20 @@ func ExtractValidationResult(sub rdf2go.Term, graph *rdf2go.Graph) (out *Validat
 
 	valueBinding := graph.All(sub, decode(_sh+"value"), nil)
 	if len(valueBinding) > 1 {
-		return out, errors.New(fmt.Sprint(" invalid number of sh:value tripes: ", len(focusBindings)))
+		return out, errors.New(fmt.Sprint(" invalid number of sh:value triples: ", len(focusBindings)))
 	} else if len(valueBinding) == 1 {
 		out.value = valueBinding[0].Object
 	}
 
 	sourceCCBinding := graph.All(sub, decode(_sh+"sourceConstraintComponent"), nil)
 	if len(sourceCCBinding) != 1 {
-		return out, errors.New(fmt.Sprint(" invalid number of sh:sourceConstraintComponent tripes: ", len(sourceCCBinding)))
+		return out, errors.New(fmt.Sprint(" invalid number of sh:sourceConstraintComponent triples: ", len(sourceCCBinding)))
 	}
 	out.sourceConstraintComponent = sourceCCBinding[0].Object
 
 	sourceShapeBinding := graph.All(sub, decode(_sh+"sourceShape"), nil)
 	if len(sourceShapeBinding) > 1 {
-		return out, errors.New(fmt.Sprint(" invalid number of sh:sourceShape tripes: ", len(sourceShapeBinding)))
+		return out, errors.New(fmt.Sprint(" invalid number of sh:sourceShape triples: ", len(sourceShapeBinding)))
 	} else if len(sourceShapeBinding) == 1 {
 		out.sourceShape = sourceShapeBinding[0].Object
 	}
@@ -167,7 +167,7 @@ func ExtractValidationResult(sub rdf2go.Term, graph *rdf2go.Graph) (out *Validat
 
 	severityBinding := graph.All(sub, decode(_sh+"resultSeverity"), nil)
 	if len(severityBinding) != 1 {
-		return out, errors.New(fmt.Sprint(" invalid number of sh:resultSeverity tripes: ", len(severityBinding)))
+		return out, errors.New(fmt.Sprint(" invalid number of sh:resultSeverity triples: ", len(severityBinding)))
 	}
 	out.severity = severityBinding[0].Object
 
@@ -472,7 +472,7 @@ func (s *ShaclDocument) GetShape(graph *rdf2go.Graph, term rdf2go.Term) (shape S
 	return shape, err
 }
 
-// A ShapeRef is used to capture the abilty of Shacl Documents to point to shapes
+// A ShapeRef is used to capture the ability of Shacl Documents to point to shapes
 // even before they are defined. Via lazy dereferencing, we can easily parse these
 // and get the pointer to an actual shape at time of translation to Sparql
 type ShapeRef struct {

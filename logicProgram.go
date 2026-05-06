@@ -748,7 +748,7 @@ func (s ShaclDocument) TableToLP(tablePreCast Table[rdf.Term], deps []dependency
 	for j, attr := range header {
 		// attrProper := strings.ReplaceAll(attr, "group", "") // remove the "group"
 		if j == 0 {
-			continue // skip this for the main elemnet
+			continue // skip this for the main element
 		}
 
 		// need to this nonsense, since the head variable needs more complex logic to handle (sadly)

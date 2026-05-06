@@ -68,7 +68,7 @@ type NodeShape struct {
 	message     map[string]rdf2go.Term // used in validation
 	deactivated bool                   // if true, then shape is ignored in validation
 	stratum     int                    // stratum for stratified evaluation (0 = unannotated)
-	// DEPENDECY TO OTHER SHAPES
+	// DEPENDENCY TO OTHER SHAPES
 	deps []dependency
 	// insideProp
 	insideProp *PropertyShape

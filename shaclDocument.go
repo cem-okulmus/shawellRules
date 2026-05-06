@@ -29,7 +29,7 @@ type dependency struct {
 	path      *PropertyPath // for external dep, store the path
 	origin    string        // the (node or property) shape the dependency originates from
 	originDep *dependency   // nil if not indirectDep
-	external  bool          // whether the dep is refering to value nodes (external) or to focus node (internal)
+	external  bool          // whether the dep is referring to value nodes (external) or to focus node (internal)
 	mode      depMode       // the type of reference that is used
 	min       int           // used by qualifiedValueShape
 	max       int           // used by qualifiedValueShape
