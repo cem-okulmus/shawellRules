@@ -16,6 +16,7 @@ func (s stubEndpoint) Query(SparqlQuery) Table[rdf.Term]               { return 
 func (s stubEndpoint) QueryFlat(SparqlQueryFlat) Table[rdf.Term]       { return s.table }
 func (s stubEndpoint) QueryString(string) Table[rdf.Term]              { return s.table }
 func (s stubEndpoint) Insert(*rdf.Graph, string, bool) error           { return nil }
+func (s stubEndpoint) Delete(*rdf.Graph, string) error                 { return nil }
 func (s stubEndpoint) ClearGraph(string) error                         { return nil }
 func (s stubEndpoint) GetGraph() string                                { return s.graph }
 

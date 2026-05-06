@@ -158,7 +158,8 @@ type DLVAnswer struct {
 }
 
 type DLVOutput struct {
-	Answers []DLVAnswer `parser:" \"True:\" \"{\" ( @@ \",\"?)* \"}\" (String|Ident|Number|Punct) \"{\" (Number|Ident|String|Punct|\"(\"|\")\"|\",\"|\" \")*  \"}\" "`
+	Answers          []DLVAnswer `parser:" \"True:\" \"{\" ( @@ \",\"?)* \"}\" "`
+	UndefinedAnswers []DLVAnswer `parser:" \"Undefined:\" \"{\" ( @@ \",\"?)* \"}\" "`
 }
 
 // ToTables converts a DLV output into a slice of result tables, one per arity level.
@@ -215,6 +216,45 @@ func (d DLVOutput) ToTables() (out []Table[rdf.Term]) {
 		out = append(out, &tmp)
 	}
 
+	return out
+}
+
+// UndefinedToTables converts the Undefined set of a DLV output into tables, one per arity level.
+func (d DLVOutput) UndefinedToTables() (out []Table[rdf.Term]) {
+	arityMap := make(map[int][][]string)
+
+	for i := range d.UndefinedAnswers {
+		if d.UndefinedAnswers[i].Negation != "" {
+			continue
+		}
+		p, v := d.UndefinedAnswers[i].Predicate, d.UndefinedAnswers[i].Constant
+		arity := len(v) + 1
+		tuple := []string{p}
+		tuple = append(tuple, v...)
+		prev, ok := arityMap[arity]
+		if !ok {
+			arityMap[arity] = [][]string{tuple}
+		} else {
+			arityMap[arity] = append(prev, tuple)
+		}
+	}
+
+	for k, v := range arityMap {
+		var tmp TableSimple[rdf.Term]
+		header := []string{"predicate"}
+		for i := range k - 1 {
+			header = append(header, fmt.Sprint("argument ", i))
+		}
+		tmp.header = append(tmp.header, header...)
+		for i := range v {
+			var actualTuple []rdf.Term
+			for _, c := range v[i] {
+				actualTuple = append(actualTuple, decode(c))
+			}
+			tmp.content = append(tmp.content, actualTuple)
+		}
+		out = append(out, &tmp)
+	}
 	return out
 }
 
@@ -284,13 +324,13 @@ func (p serialisedProgram) runDLV(debug bool, nofacts bool) (DLVOutput, bool) {
 }
 
 // Answer sends the logic program to DLV configured for well-founded semantics and returns the computed interpretation.
-// Each interpretation is returned as a separate table, grouped by predicate arity.
-func (p serialisedProgram) Answer(debug bool, nofacts bool) []Table[rdf.Term] {
+// Returns (true tables, undefined tables), each grouped by predicate arity.
+func (p serialisedProgram) Answer(debug bool, nofacts bool) ([]Table[rdf.Term], []Table[rdf.Term]) {
 	out, ok := p.runDLV(debug, nofacts)
 	if !ok {
-		return []Table[rdf.Term]{}
+		return []Table[rdf.Term]{}, []Table[rdf.Term]{}
 	}
-	return out.ToTables()
+	return out.ToTables(), out.UndefinedToTables()
 }
 
 // String returns a string representation of the logic program with all rules.

@@ -17,6 +17,7 @@ type endpoint interface {
 	QueryFlat(s SparqlQueryFlat) Table[rdf.Term]
 	QueryString(s string) Table[rdf.Term]
 	Insert(input *rdf.Graph, fromGraph string, additive bool) error
+	Delete(input *rdf.Graph, fromGraph string) error
 	ClearGraph(fromGraph string) error
 	GetGraph() string
 }
@@ -134,6 +135,43 @@ func (s *SparqlEndpoint) Insert(input *rdf.Graph, fromGraph string, additive boo
 	}
 
 	return err
+}
+
+// Delete removes the triples in input from the specified named graph on the SPARQL endpoint.
+// If fromGraph is empty the endpoint's current graph is used.
+func (s *SparqlEndpoint) Delete(input *rdf.Graph, fromGraph string) (out error) {
+	if fromGraph != "" {
+		s.fromGraph = fromGraph
+	}
+
+	var sb strings.Builder
+
+	for k, v := range prefixes {
+		sb.WriteString("PREFIX " + k + " <" + v + ">\n")
+	}
+
+	sb.WriteString("DELETE DATA { \n")
+	sb.WriteString(fmt.Sprint("GRAPH ", s.fromGraph, " { \n"))
+
+	for triple := range input.IterTriples() {
+		sb.WriteString(fmt.Sprint(triple.Subject, " ", triple.Predicate, " ", triple.Object, ". \n"))
+	}
+
+	sb.WriteString("} \n }")
+
+	deleteString := sb.String()
+
+	if s.debug {
+		fmt.Println("DELETE String \n ", deleteString)
+	}
+
+	if s.updateEndpoint {
+		out = s.repoUpdate.Update(deleteString)
+	} else {
+		_, out = s.repo.Query(deleteString)
+	}
+
+	return out
 }
 
 // Answer executes shape validation queries against the endpoint for a given shape.

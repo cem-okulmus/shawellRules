@@ -225,7 +225,7 @@ func getConsequences(ruleSet *RuleSet, ep *SparqlEndpoint, parsedDoc ShaclDocume
 	}
 
 	// run ruleLP and insert the newly produced triples into the endpoint, so that they can be used during validation
-	ruleTables := ruleLP.Answer(debug, true)
+	ruleTables, _ := ruleLP.Answer(debug, true)
 
 	graph := rdf.NewGraph(parsedDoc.fromGraph)
 
@@ -400,7 +400,7 @@ func answerShacl(ep *SparqlEndpoint, parsedDoc ShaclDocument, ruleSet *RuleSet, 
 
 			startLP := time.Now()
 			lp = parsedDoc.GetLPsForStratum(stratum)
-			lpTables = lp.Answer(debug, false)
+			lpTables, _ = lp.Answer(debug, false)
 			c.times = append(c.times, labelTime{
 				time:  time.Since(startLP).Seconds() * float64(time.Second/time.Millisecond),
 				label: fmt.Sprintf("Stratum %d LP solving", stratum),
@@ -439,7 +439,8 @@ func answerShacl(ep *SparqlEndpoint, parsedDoc ShaclDocument, ruleSet *RuleSet, 
 
 		startFinal := time.Now()
 		lp = parsedDoc.GetAllLPs()
-		lpTables = lp.Answer(debug, false)
+		var undefinedTables []Table[rdf.Term]
+		lpTables, undefinedTables = lp.Answer(debug, false)
 		c.times = append(c.times, labelTime{
 			time:  time.Since(startFinal).Seconds() * float64(time.Second/time.Millisecond),
 			label: "Final LP solving",
@@ -447,6 +448,7 @@ func answerShacl(ep *SparqlEndpoint, parsedDoc ShaclDocument, ruleSet *RuleSet, 
 
 		err := parsedDoc.AdoptLPAnswers(lpTables)
 		check(err)
+		parsedDoc.AdoptLPUndefinedAnswers(undefinedTables)
 
 		startVal := time.Now()
 		res, invalidTargets = parsedDoc.ValidateLP(ep)
@@ -461,6 +463,7 @@ func answerShacl(ep *SparqlEndpoint, parsedDoc ShaclDocument, ruleSet *RuleSet, 
 		}
 
 		allAnswersComputed := false
+		var lpUndefinedTables []Table[rdf.Term]
 
 		for !allAnswersComputed {
 
@@ -480,7 +483,7 @@ func answerShacl(ep *SparqlEndpoint, parsedDoc ShaclDocument, ruleSet *RuleSet, 
 
 			start = time.Now()
 			// fmt.Println("Unified LP: ", lp)
-			lpTables = lp.Answer(debug, false)
+			lpTables, lpUndefinedTables = lp.Answer(debug, false)
 			d = time.Since(start)
 			msec = d.Seconds() * float64(time.Second/time.Millisecond)
 			c.times = append(c.times, labelTime{time: msec, label: "DLV solving"})
@@ -525,6 +528,7 @@ func answerShacl(ep *SparqlEndpoint, parsedDoc ShaclDocument, ruleSet *RuleSet, 
 
 		err := parsedDoc.AdoptLPAnswers(lpTables)
 		check(err)
+		parsedDoc.AdoptLPUndefinedAnswers(lpUndefinedTables)
 
 		if debug {
 			fmt.Println("Answer from DLV: ")

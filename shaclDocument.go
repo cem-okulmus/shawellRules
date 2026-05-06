@@ -36,17 +36,18 @@ type dependency struct {
 }
 
 type ShaclDocument struct {
-	shapeNames    map[string]Shape           // used to unwind references to shapes
-	condAnswers   map[string]Table[rdf.Term] // for each NodeShape, its (un)conditional answer
-	uncondAnswers map[string]Table[rdf.Term] // caches the results from unwinding
-	targets       map[string]Table[rdf.Term] // the materialised targets of a given shape
-	depMap        map[string][]dependency    // stores for each shape the dependant shapes
-	answered      bool
-	materialised  bool
-	validated     bool
-	debug         bool
-	fromGraph     string
-	hasRules      bool // when true, AllCondAnswers uses a universal target (all nodes) instead of shape-specific targets
+	shapeNames       map[string]Shape           // used to unwind references to shapes
+	condAnswers      map[string]Table[rdf.Term] // for each NodeShape, its (un)conditional answer
+	uncondAnswers    map[string]Table[rdf.Term] // caches the results from unwinding
+	undefinedAnswers map[string]Table[rdf.Term] // nodes whose shape membership is undefined under well-founded semantics
+	targets          map[string]Table[rdf.Term] // the materialised targets of a given shape
+	depMap           map[string][]dependency    // stores for each shape the dependant shapes
+	answered         bool
+	materialised     bool
+	validated        bool
+	debug            bool
+	fromGraph        string
+	hasRules         bool // when true, AllCondAnswers uses a universal target (all nodes) instead of shape-specific targets
 }
 
 func (s ShaclDocument) String() string {
@@ -194,6 +195,7 @@ func GetShaclDocument(rdfGraph *rdf.Graph, fromGraph string, ep endpoint, debug 
 	out.shapeNames = make(map[string]Shape)
 	out.condAnswers = make(map[string]Table[rdf.Term])
 	out.uncondAnswers = make(map[string]Table[rdf.Term])
+	out.undefinedAnswers = make(map[string]Table[rdf.Term])
 	out.targets = make(map[string]Table[rdf.Term])
 	out.depMap = make(map[string][]dependency)
 	out.materialised = false
@@ -1265,21 +1267,29 @@ func (s *ShaclDocument) InvalidTargetLP(shape string, ep endpoint) Table[rdf.Ter
 		nodesWithShape = &TableSimple[rdf.Term]{}
 	}
 
+	undefinedNodes, _ := s.undefinedAnswers[shape]
+
 	out.header = append(out.header, "Not "+shapeObj.GetIRI())
 
 	targets := s.targets[shape]
 
 outer:
-	for t_row := range targets.IterRows() { // will this work?
+	for t_row := range targets.IterRows() {
 
 		for n_row := range nodesWithShape.IterRows() {
 			if n_row[0].RawValue() == t_row[0].RawValue() {
-				// fmt.Println("Found ", term, " in the answer")
 				continue outer
 			}
 		}
-		// fmt.Println("Found ", t_row[0], " as invalid target of shape ", shape)
-		// fmt.Println("nodesWithShape: ", nodesWithShape)
+
+		if undefinedNodes != nil {
+			for n_row := range undefinedNodes.IterRows() {
+				if n_row[0].RawValue() == t_row[0].RawValue() {
+					continue outer // undefined membership is not a violation
+				}
+			}
+		}
+
 		out.content = append(out.content, []rdf.Term{t_row[0]})
 	}
 
@@ -1378,4 +1388,31 @@ func (s *ShaclDocument) AdoptLPAnswers(LPTables []Table[rdf.Term]) error {
 	}
 
 	return nil
+}
+
+// AdoptLPUndefinedAnswers populates undefinedAnswers from the Undefined set of a DLV well-founded model.
+// Nodes whose shape membership is undefined are excluded from the "invalid target" list in InvalidTargetLP.
+func (s *ShaclDocument) AdoptLPUndefinedAnswers(LPTables []Table[rdf.Term]) {
+	predRows := make(map[string][]rdf.Term)
+	for _, t := range LPTables {
+		for row := range t.IterRows() {
+			if len(row) < 2 {
+				continue
+			}
+			predRows[row[0].RawValue()] = append(predRows[row[0].RawValue()], row[1])
+		}
+	}
+
+	for predName, nodes := range predRows {
+		for name, shape := range s.shapeNames {
+			if shape.GetLogName() == predName {
+				var tmp TableSimple[rdf.Term]
+				tmp.header = []string{shape.GetIRI()}
+				for _, node := range nodes {
+					tmp.content = append(tmp.content, []rdf.Term{node})
+				}
+				s.undefinedAnswers[name] = &tmp
+			}
+		}
+	}
 }

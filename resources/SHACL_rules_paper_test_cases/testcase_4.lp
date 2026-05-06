@@ -4,7 +4,7 @@ PREFIX sh: <http://www.w3.org/ns/shacl#>
 PREFIX xsd: <http://www.w3.org/2001/XMLSchema#> 
 
 
-(?e rdf:type ex:invalidEnrolment) :- (?s ex:enrolledIn ?e),  not { ex:ValidEnrollment(?e) } .
+(?e rdf:type ex:invalidEnrollment) :- (?s ex:enrolledIn ?e),  not { ex:ValidEnrollment(?e) } .
 
 
 
