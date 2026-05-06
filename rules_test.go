@@ -661,7 +661,6 @@ func TestParseRuleSet_IntegrationTest_TestCase1(t *testing.T) {
 	}
 }
 
-// Aims to test use_case_2:
 func TestParseRuleSet_IntegrationTest_TestCase2(t *testing.T) {
 	testInputGraph := "resources/SHACL_rules_paper_test_cases/testcase_2.ttl"
 	testInputRules := "resources/SHACL_rules_paper_test_cases/testcase_2.lp"
@@ -671,6 +670,18 @@ func TestParseRuleSet_IntegrationTest_TestCase2(t *testing.T) {
 	if actual.conforms {
 		fmt.Println("The Validation Report: ", actual)
 		t.Fatal("Expected testcase_2 to not conform (john's enrollment to ml301 violates ValidEnrollment shape), but validation passed.")
+	}
+}
+
+func TestParseRuleSet_IntegrationTest_TestCase3(t *testing.T) {
+	testInputGraph := "resources/SHACL_rules_paper_test_cases/testcase_3.ttl"
+	testInputRules := "resources/SHACL_rules_paper_test_cases/testcase_3.lp"
+
+	actual := GeneralRulesTests(t, true, testInputGraph, testInputRules, false)
+
+	if actual.conforms {
+		fmt.Println("The Validation Report: ", actual)
+		t.Fatal("Expected testcase_3 to not conform (since cs101 does not conform to FlagshipCourse), but validation passed.")
 	}
 }
 
