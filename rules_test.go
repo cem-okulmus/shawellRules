@@ -686,8 +686,8 @@ func TestParseRuleSet_IntegrationTest_TestCase3(t *testing.T) {
 }
 
 func TestParseRuleSet_IntegrationTest_TestCase4(t *testing.T) {
-	testInputGraph := "resources/SHACL_rules_paper_test_cases/testcase_2.ttl"
-	testInputRules := "resources/SHACL_rules_paper_test_cases/testcase_2.lp"
+	testInputGraph := "resources/SHACL_rules_paper_test_cases/testcase_4.ttl"
+	testInputRules := "resources/SHACL_rules_paper_test_cases/testcase_4.lp"
 
 	actual := GeneralRulesTests(t, true, testInputGraph, testInputRules, false)
 
