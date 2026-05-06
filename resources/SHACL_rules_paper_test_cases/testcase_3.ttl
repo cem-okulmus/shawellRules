@@ -1,4 +1,4 @@
-@prefix ex: <http://datashapes.org/sh/tests/rules/testcase_2.test#> .
+@prefix ex: <http://datashapes.org/sh/tests/rules/testcase_3.test#> .
 @prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
 @prefix sh: <http://www.w3.org/ns/shacl#> .
 @prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
@@ -85,13 +85,21 @@ ex:nick ex:enrolledIn [
 
 # Shapes 
 
+
+
+
+
 ex:FlagshipCourse
 	rdf:type sh:NodeShape ;  
 	sh:targetClass ex:Course ;
+	sh:not ex:FlagshipCourse-GFP;
+.
+
+ex:FlagshipCourse-GFP
+	rdf:type sh:NodeShape ;  
 	sh:property [
 		sh:path ex:similar;
 		sh:qualifiedValueShape ex:FlagshipCourse;
-		sh:qualifiedMinCount 2 ;
+		sh:qualifiedMaxCount 1 ;
 	] ;
 .
-

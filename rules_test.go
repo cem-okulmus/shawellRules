@@ -685,6 +685,18 @@ func TestParseRuleSet_IntegrationTest_TestCase3(t *testing.T) {
 	}
 }
 
+func TestParseRuleSet_IntegrationTest_TestCase4(t *testing.T) {
+	testInputGraph := "resources/SHACL_rules_paper_test_cases/testcase_2.ttl"
+	testInputRules := "resources/SHACL_rules_paper_test_cases/testcase_2.lp"
+
+	actual := GeneralRulesTests(t, true, testInputGraph, testInputRules, false)
+
+	if actual.conforms {
+		fmt.Println("The Validation Report: ", actual)
+		t.Fatal("Expected testcase_4 to not conform (insert reason here), but validation passed.")
+	}
+}
+
 // ──────────────────────────────────────────────────────────────────────────────
 // Benchmarks
 // ──────────────────────────────────────────────────────────────────────────────
