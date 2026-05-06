@@ -164,6 +164,25 @@ PREFIX ex: <http://example.com/>
     ex:GoodGrade(?e) .        # general atom – ?e must satisfy ex:GoodGrade
 ```
 
+### Comparison Constraints
+
+In addition to atoms, the body may contain **equality** (`=`) and **inequality** (`!=`) constraints between any two terms (variables, IRIs, or literals), separated by commas like any other body element:
+
+```
+# Fire only when two variables are bound to different values
+(?x ex:hasDifferentValue ?y) :-
+    (?x ex:p ?z),
+    (?y ex:q ?w),
+    ?w != ?z .
+
+# Filter by matching a variable against a literal
+(?x ex:isActive ?x) :-
+    (?x ex:status ?z),
+    ?z = "active" .
+```
+
+Both operands of a comparison must be bound by at least one positive body atom. A variable that appears *only* in a comparison and nowhere else in the body is unsafe and will be rejected by the evaluator.
+
 ### Negation
 
 The body may contain one or more `NOT { ... }` blocks. The atoms inside must all be *false* for the rule to fire:
@@ -173,6 +192,8 @@ The body may contain one or more `NOT { ... }` blocks. The atoms inside must all
     (?x rdf:type ex:Person),
     NOT { (?y ex:parentOf ?x) } .
 ```
+
+Note that variables occurring in negated atoms must also occur at least once in a positive body atom, otherwise a safety error will be triggered by DLV.
 
 ### Comments
 

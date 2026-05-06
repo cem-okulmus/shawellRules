@@ -123,6 +123,34 @@ func (a RuleAtom) String() string {
 	return ""
 }
 
+// ComparisonOp is the operator used in an equality or inequality constraint.
+type ComparisonOp int
+
+const (
+	// CompEqual is the = operator.
+	CompEqual ComparisonOp = iota
+	// CompNotEqual is the != operator.
+	CompNotEqual
+)
+
+// RuleComparison is an equality or inequality constraint between two terms,
+// written as ?x = ?y or ?x != ?y in the rule body. Both operands must be
+// bound by positive body atoms (DLV safety requirement).
+type RuleComparison struct {
+	Left  RuleTerm
+	Op    ComparisonOp
+	Right RuleTerm
+}
+
+// String returns the LP-notation string for the comparison.
+func (c RuleComparison) String() string {
+	op := "="
+	if c.Op == CompNotEqual {
+		op = "!="
+	}
+	return c.Left.String() + " " + op + " " + c.Right.String()
+}
+
 // RuleBody is one element in the body of a SHACLInferenceRule.
 // The active fields depend on Kind.
 type RuleBody struct {
@@ -130,6 +158,9 @@ type RuleBody struct {
 	Atoms []RuleAtom
 
 	NegatedAtoms []RuleAtom
+
+	// Comparisons holds equality and inequality constraints, e.g. ?x != ?y or ?z = "lit".
+	Comparisons []RuleComparison
 }
 
 // String serialises the body element in LP notation.
@@ -145,12 +176,15 @@ func (b RuleBody) String() string {
 		}
 		parts = append(parts, "NOT { "+strings.Join(partsNeg, ", ")+" }")
 	}
+	for _, c := range b.Comparisons {
+		parts = append(parts, c.String())
+	}
 	return strings.Join(parts, ", ")
 }
 
-// len returns the total number of atoms in the body, counting both positive and negated atoms.
+// len returns the total number of body elements (atoms, negated atoms, and comparisons).
 func (b RuleBody) len() int {
-	return len(b.Atoms) + len(b.NegatedAtoms)
+	return len(b.Atoms) + len(b.NegatedAtoms) + len(b.Comparisons)
 }
 
 // Rule is a single Rule following SHACL 1.2 inference-Rule semantics,
@@ -278,6 +312,16 @@ func (r RuleAtom) serialise(prefix map[string]string) string {
 	}
 }
 
+func (c RuleComparison) serialise(prefixes map[string]string) string {
+	left := rewriteRuleTerm(c.Left, prefixes)
+	right := rewriteRuleTerm(c.Right, prefixes)
+	op := "="
+	if c.Op == CompNotEqual {
+		op = "!="
+	}
+	return left + " " + op + " " + right
+}
+
 // CompileIntoLP transforms a SHACLRuleSet into a logic program ready for serialisation and execution.
 // Also supports taking as input a set of SHACL decoration from a previous run of SHACL evaluation, to make
 // available to the program during its next evaluation
@@ -353,6 +397,9 @@ func (rs RuleSet) CompileIntoLP(ep *SparqlEndpoint, shapeNames []Table[rdf.Term]
 		for _, b := range r.Body.NegatedAtoms {
 			bodyParts = append(bodyParts, "not "+b.serialise(rs.Prefixes))
 		}
+		for _, cmp := range r.Body.Comparisons {
+			bodyParts = append(bodyParts, cmp.serialise(rs.Prefixes))
+		}
 		rule := serialisedRule{
 			head: r.Head.serialise(rs.Prefixes),
 			body: bodyParts,
@@ -367,7 +414,7 @@ func (rs RuleSet) CompileIntoLP(ep *SparqlEndpoint, shapeNames []Table[rdf.Term]
 // Public parsing API
 // ──────────────────────────────────────────────────────────────────────────────
 
-var rlLexer = lexer.Must(lexer.Regexp(`(?P<Comment>(?:#|//|%).*?(?:\n|$))|(?P<Whitespace>\s+)|(?P<Prefix>(?i:PREFIX)\b)|(?P<Not>(?i:NOT)\b)|(?P<Arrow>:-)|(?P<IRIRef><[^>\n]*>)|(?P<PName>(?:[A-Za-z_][A-Za-z0-9_-]*:[A-Za-z0-9_.-]*|:[A-Za-z0-9_.-]+))|(?P<Var>\?[A-Za-z_][A-Za-z0-9_]*)|(?P<String>"(?:[^"\\]|\\.)*"(?:\^\^(?:<[^>\n]*>|(?:[A-Za-z_][A-Za-z0-9_-]*:[A-Za-z0-9_.-]*|:[A-Za-z0-9_.-]+)|[A-Za-z_][A-Za-z0-9_-]*)|@[A-Za-z-]+)?)|(?P<Number>[+-]?(?:\d+(?:\.\d*)?|\.\d+))|(?P<Bool>(?i:true|false)\b)|(?P<Ident>[A-Za-z_][A-Za-z0-9_-]*)|(?P<StratumDecl>\[\d+\])|(?P<Punct>[().,{}])`))
+var rlLexer = lexer.Must(lexer.Regexp(`(?P<Comment>(?:#|//|%).*?(?:\n|$))|(?P<Whitespace>\s+)|(?P<Prefix>(?i:PREFIX)\b)|(?P<Not>(?i:NOT)\b)|(?P<Arrow>:-)|(?P<IRIRef><[^>\n]*>)|(?P<PName>(?:[A-Za-z_][A-Za-z0-9_-]*:[A-Za-z0-9_.-]*|:[A-Za-z0-9_.-]+))|(?P<Var>\?[A-Za-z_][A-Za-z0-9_]*)|(?P<String>"(?:[^"\\]|\\.)*"(?:\^\^(?:<[^>\n]*>|(?:[A-Za-z_][A-Za-z0-9_-]*:[A-Za-z0-9_.-]*|:[A-Za-z0-9_.-]+)|[A-Za-z_][A-Za-z0-9_-]*)|@[A-Za-z-]+)?)|(?P<Number>[+-]?(?:\d+(?:\.\d*)?|\.\d+))|(?P<Bool>(?i:true|false)\b)|(?P<Ident>[A-Za-z_][A-Za-z0-9_-]*)|(?P<StratumDecl>\[\d+\])|(?P<CompOp>!=|=)|(?P<Punct>[().,{}])`))
 
 var rlRuleParser = participle.MustBuild(
 	&rlRuleAST{},
@@ -486,10 +533,27 @@ type rlNegation struct {
 	Atoms   []*rlAtomAST `parser:"[ @@ { \",\" @@ } ] \"}\""`
 }
 
-// rlBodyItem is one element in a rule body: either a negation block or a positive atom.
+// rlComparison represents an equality or inequality constraint in a rule body,
+// e.g. ?x != ?y or ?z = "someLiteral".
+type rlComparison struct {
+	Left  *rlTerm `parser:"@@"`
+	Op    string  `parser:"@CompOp"`
+	Right *rlTerm `parser:"@@"`
+}
+
+func (c *rlComparison) toRuleComparison() RuleComparison {
+	op := CompEqual
+	if c.Op == "!=" {
+		op = CompNotEqual
+	}
+	return RuleComparison{Left: c.Left.toRuleTerm(), Op: op, Right: c.Right.toRuleTerm()}
+}
+
+// rlBodyItem is one element in a rule body: a negation block, a comparison constraint, or a positive atom.
 type rlBodyItem struct {
-	Negation *rlNegation `parser:"  @@"`
-	Atom     *rlAtomAST  `parser:"| @@"`
+	Negation   *rlNegation   `parser:"  @@"`
+	Comparison *rlComparison `parser:"| @@"`
+	Atom       *rlAtomAST    `parser:"| @@"`
 }
 
 type rlBodyAST struct {
@@ -498,16 +562,19 @@ type rlBodyAST struct {
 
 func (b *rlBodyAST) toBodyElement() RuleBody {
 	var atoms, negated []RuleAtom
+	var comparisons []RuleComparison
 	for _, item := range b.Items {
 		if item.Negation != nil {
 			for _, a := range item.Negation.Atoms {
 				negated = append(negated, a.toRuleAtom())
 			}
+		} else if item.Comparison != nil {
+			comparisons = append(comparisons, item.Comparison.toRuleComparison())
 		} else {
 			atoms = append(atoms, item.Atom.toRuleAtom())
 		}
 	}
-	return RuleBody{Atoms: atoms, NegatedAtoms: negated}
+	return RuleBody{Atoms: atoms, NegatedAtoms: negated, Comparisons: comparisons}
 }
 
 type rlRuleTail struct {
