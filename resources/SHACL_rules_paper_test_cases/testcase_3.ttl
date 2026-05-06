@@ -99,7 +99,7 @@ ex:FlagshipCourse-GFP
 	rdf:type sh:NodeShape ;  
 	sh:property [
 		sh:path ex:similar;
-		sh:qualifiedValueShape ex:FlagshipCourse;
+		sh:qualifiedValueShape ex:FlagshipCourse-GFP;
 		sh:qualifiedMaxCount 1 ;
 	] ;
 .
