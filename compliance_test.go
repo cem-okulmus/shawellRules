@@ -242,6 +242,8 @@ func TestLogicProgramOxigraph(t *testing.T) {
 }
 
 func Compliance(t *testing.T, forceLP bool) EARLReport {
+	ensureDependencies(false)
+
 	dlv = "bin/dlv"
 
 	ep := GetSparqlEndpoint(
@@ -263,6 +265,8 @@ func Compliance(t *testing.T, forceLP bool) EARLReport {
 }
 
 func ComplianceOxigraph(t *testing.T, forceLP bool) EARLReport {
+	ensureDependencies(true)
+
 	dlv = "bin/dlv"
 
 	ep, cleanup, err := StartOxigraph(false)
