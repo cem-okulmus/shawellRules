@@ -600,14 +600,6 @@ func removeDuplicate[T comparable](sliceList []T) []T {
 	return list
 }
 
-type Kinds int8
-
-const (
-	inA Kinds = iota
-	inB
-	inBoth
-)
-
 // func symmetricDiff[T comparable](sliceListA, sliceListB []T) []T {
 // 	allKeys := make(map[T]Kinds)
 // 	list := []T{}

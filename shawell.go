@@ -95,6 +95,7 @@ func GetNameSpace(file *os.File) {
 	check(err)
 
 	scanner := bufio.NewScanner(file)
+	check(scanner.Err())
 	validID := regexp.MustCompile(`<.*?>`)
 
 	// iterate over each line in the file
