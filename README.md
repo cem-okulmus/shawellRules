@@ -190,6 +190,7 @@ The body may contain one or more `NOT { ... }` blocks. The atoms inside must all
 ```
 (?x ex:orphan ?x) :-
     (?x rdf:type ex:Person),
+    (?y rdf:type ex:Person),
     NOT { (?y ex:parentOf ?x) } .
 ```
 
@@ -231,6 +232,7 @@ PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
 # Mark anyone without a recorded parent, and satisfying someProperty, as an orphan
 (?x ex:orphan ?x) :-
     (?x rdf:type ex:Person),
+    (?y rdf:type ex:Person),
     ex:someProperty(?x),
     NOT { (?y ex:parentOf ?x) } .
 ```
