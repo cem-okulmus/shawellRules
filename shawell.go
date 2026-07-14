@@ -429,14 +429,9 @@ func answerShacl(ep *SparqlEndpoint, parsedDoc ShaclDocument, ruleSet *RuleSet, 
 			})
 		}
 
-		// Re-compute conditional answers on the now-enriched graph for final validation.
-		parsedDoc.answered = false
-		startFinalCond := time.Now()
-		parsedDoc.AllCondAnswers(ep)
-		c.times = append(c.times, labelTime{
-			time:  time.Since(startFinalCond).Seconds() * float64(time.Second/time.Millisecond),
-			label: "Final Conditional Table computation",
-		})
+		// condAnswers is already current here: the stratum loop refreshes it
+		// immediately after every insertion, and nothing modifies the graph
+		// between the last refresh and this point.
 
 		startFinal := time.Now()
 		lp = parsedDoc.GetAllLPs()
