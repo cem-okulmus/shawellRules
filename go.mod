@@ -11,7 +11,7 @@ require (
 require (
 	github.com/cem-okulmus/gon3-1 v0.2.3 // indirect
 	github.com/jessevdk/go-flags v1.6.1
-	github.com/knakk/digest v0.0.0-20160404164910-fd45becddc49 // indirect
+	github.com/knakk/digest v0.0.0-20160404164910-fd45becddc49
 	github.com/mattn/go-colorable v0.1.14 // indirect
 	github.com/mattn/go-isatty v0.0.22 // indirect
 	golang.org/x/sys v0.45.0 // indirect

@@ -767,6 +767,7 @@ type cliOptions struct {
 	ShaclDoc          flags.Filename `short:"s" long:"shaclDoc"           description:"The file path to a SHACL document."`
 	Dlv               flags.Filename `short:"d" long:"dlv"                description:"The location of the DLV binary used to evaluate recursive SHACL."`
 	DataIncluded      bool           `short:"i" long:"dataIncluded"       description:"Set this to true if the SHACL document also contains the data to be checked."`
+	ReuseData         bool           `            long:"reuseData"        description:"Use together with --dataIncluded and --endpoint when the target named graph was already populated separately (e.g. via a bulk import into GraphDB). Skips clearing the graph before inserting the SHACL doc's own triples and skips clearing it afterwards, so large pre-loaded datasets aren't re-parsed and re-inserted through this tool on every invocation."`
 	User              string         `short:"u" long:"user"               description:"The username needed to access endpoint."`
 	Password          string         `short:"p" long:"password"           description:"The password needed to access endpoint."`
 	Debug             bool           `short:"D" long:"debug"              description:"Activating debugging features."`
@@ -948,7 +949,7 @@ func main() {
 	if opts.DataIncluded {
 		basename := filepath.Base(string(opts.ShaclDoc))
 		fileName := strings.TrimSuffix(basename, filepath.Ext(basename))
-		res := endpoint.Insert(g2, "<"+_sh+fileName+">", false)
+		res := endpoint.Insert(g2, "<"+_sh+fileName+">", opts.ReuseData)
 		check(res)
 		graphName = "<" + _sh + fileName + ">"
 	}
@@ -1012,7 +1013,7 @@ func main() {
 	}
 
 	// If needed, clean up the named graph afterwards
-	if opts.DataIncluded {
+	if opts.DataIncluded && !opts.ReuseData {
 		endpoint.ClearGraph(parsedDoc.fromGraph)
 	}
 

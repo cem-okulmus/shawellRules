@@ -3,11 +3,14 @@ package main
 import (
 	"errors"
 	"fmt"
+	"io"
+	"net/http"
 	"strings"
 	"time"
 
 	rdf "github.com/cem-okulmus/rdf2go-1"
 
+	"github.com/knakk/digest"
 	"github.com/knakk/sparql"
 )
 
@@ -24,10 +27,11 @@ type endpoint interface {
 
 type SparqlEndpoint struct {
 	repo           *sparql.Repo
-	repoUpdate     *sparql.Repo
 	fromGraph      string
 	debug          bool
 	updateEndpoint bool
+	updateAddr     string
+	updateClient   *http.Client
 }
 
 // GetSparqlEndpoint creates and returns a new SparqlEndpoint connected to a SPARQL repository.
@@ -46,22 +50,22 @@ func GetSparqlEndpoint(address, updateAddr, username, password string, debug, up
 	)
 	check(err)
 
-	var repoUpdate *sparql.Repo
+	var updateClient *http.Client
 
 	if update {
-		repoUpdate, err = sparql.NewRepo(updateAddr,
-			sparql.DigestAuth(username, password),
-			sparql.Timeout(time.Second*600),
-		)
-		check(err)
+		updateClient = &http.Client{
+			Transport: digest.NewTransport(username, password),
+			Timeout:   time.Second * 600,
+		}
 	}
 
 	return &SparqlEndpoint{
 		repo:           repo,
-		repoUpdate:     repoUpdate,
 		debug:          debug,
 		updateEndpoint: update,
 		fromGraph:      graph,
+		updateAddr:     updateAddr,
+		updateClient:   updateClient,
 	}
 }
 
@@ -83,12 +87,53 @@ func (s *SparqlEndpoint) ClearGraph(fromGraph string) (out error) {
 	}
 
 	if s.updateEndpoint {
-		out = s.repoUpdate.Update(fmt.Sprintf("DROP SILENT GRAPH %s", fromGraph))
+		out = s.doUpdate(fmt.Sprintf("DROP SILENT GRAPH %s", fromGraph))
 	} else {
 		_, out = s.repo.Query(fmt.Sprintf("DROP SILENT GRAPH %s", fromGraph))
 	}
 
 	return out
+}
+
+// doUpdate sends a SPARQL 1.1 Update request with Content-Type:
+// application/sparql-update and the update text as a raw request body,
+// rather than going through sparql.Repo.Update's
+// application/x-www-form-urlencoded encoding.
+//
+// RDF4J-based servers (confirmed against GraphDB 10.x) parse
+// x-www-form-urlencoded bodies through their servlet container's form
+// parameter parser, which caps the parseable body size (Tomcat's default
+// maxPostSize is 2MB). Past that size the "update" parameter silently fails
+// to parse and the server responds with a misleading "Unsupported MIME
+// type: application/x-www-form-urlencoded" 415, even though the content
+// type itself is fine. The raw-body application/sparql-update form is read
+// as a plain input stream and isn't subject to that limit.
+func (s *SparqlEndpoint) doUpdate(updateString string) error {
+	req, err := http.NewRequest("POST", s.updateAddr, strings.NewReader(updateString))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/sparql-update")
+
+	resp, err := s.updateClient.Do(req)
+	if err != nil {
+		return err
+	}
+	defer resp.Body.Close()
+
+	if resp.StatusCode != http.StatusOK && resp.StatusCode != http.StatusNoContent {
+		body, readErr := io.ReadAll(resp.Body)
+		msg := ""
+		if readErr == nil {
+			msg = strings.TrimSpace(string(body))
+		}
+		if msg != "" {
+			return fmt.Errorf("update: SPARQL request failed: %s. Response body: \n%s", resp.Status, msg)
+		}
+		return fmt.Errorf("update: SPARQL request failed: %s", resp.Status)
+	}
+
+	return nil
 }
 
 // Insert loads an RDF graph into the SPARQL endpoint under the specified named graph.
@@ -129,7 +174,7 @@ func (s *SparqlEndpoint) Insert(input *rdf.Graph, fromGraph string, additive boo
 
 	var err error
 	if s.updateEndpoint {
-		err = s.repoUpdate.Update(insertString)
+		err = s.doUpdate(insertString)
 	} else {
 		_, err = s.repo.Query(insertString)
 	}
@@ -166,7 +211,7 @@ func (s *SparqlEndpoint) Delete(input *rdf.Graph, fromGraph string) (out error) 
 	}
 
 	if s.updateEndpoint {
-		out = s.repoUpdate.Update(deleteString)
+		out = s.doUpdate(deleteString)
 	} else {
 		_, out = s.repo.Query(deleteString)
 	}
