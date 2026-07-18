@@ -1,0 +1,28 @@
+@prefix ub:  <http://www.lehigh.edu/~zhp2/2004/0401/univ-bench.owl#> .
+@prefix ex:  <http://example.org/lubm-bench#> .
+@prefix sh:  <http://www.w3.org/ns/shacl#> .
+@prefix sw:  <http://shawell.org/ns#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# S10 -- headless organisational units (implicit target via negation;
+# oneOrMorePath)
+#
+# Deliberate contrast to S1: here the transitive organisational reach is
+# expressed *natively* in SHACL with sh:oneOrMorePath -- no rule-computed
+# closure -- while the rules are used orthogonally, for what SHACL targets
+# cannot do: negation. The rule set (s10_headless_org.lp) targets
+# research groups that nobody ub:headOf points at (negation-as-failure;
+# in LUBM no research group has a head, while every department does); the
+# shape then demands that such a unit still reaches a ub:University
+# through one or more ub:subOrganizationOf steps (qualified counting over
+# a transitive path -- research groups need two hops).
+ex:HeadlessButAnchored
+    a sh:NodeShape ;
+    sw:stratum 2 ;
+    sh:targetSubjectsOf ex:headless ;
+    sh:property [
+        sh:path [ sh:oneOrMorePath ub:subOrganizationOf ] ;
+        sh:qualifiedValueShape [ sh:class ub:University ] ;
+        sh:qualifiedMinCount 1 ;
+    ] .

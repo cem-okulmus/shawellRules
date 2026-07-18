@@ -1,0 +1,33 @@
+@prefix ub:  <http://www.lehigh.edu/~zhp2/2004/0401/univ-bench.owl#> .
+@prefix ex:  <http://example.org/lubm-bench#> .
+@prefix sh:  <http://www.w3.org/ns/shacl#> .
+@prefix sw:  <http://shawell.org/ns#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# S15 -- hot courses (shape -> rule -> shape pipeline; general atom)
+#
+# A three-stage pipeline: (1) ex:BusyStudent is a plain SHACL counting
+# shape (three or more enrolments); (2) the rule set (s15_hot_courses.lp)
+# reads its membership through a *general atom* and derives ex:hotCourse
+# for every course a busy student takes; (3) ex:StaffedHotCourse then
+# validates the derived targets with an inverse path -- someone must
+# teach every hot course. SHACL alone cannot feed validation results
+# back into new targets; the general atom closes that loop.
+ex:BusyStudent
+    a sh:NodeShape ;
+    sw:stratum 1 ;
+    sh:targetClass ub:GraduateStudent ;
+    sh:property [
+        sh:path ub:takesCourse ;
+        sh:minCount 3 ;
+    ] .
+
+ex:StaffedHotCourse
+    a sh:NodeShape ;
+    sw:stratum 1 ;
+    sh:targetSubjectsOf ex:hotCourse ;
+    sh:property [
+        sh:path [ sh:inversePath ub:teacherOf ] ;
+        sh:minCount 1 ;
+    ] .

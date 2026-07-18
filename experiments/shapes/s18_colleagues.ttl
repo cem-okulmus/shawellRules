@@ -1,0 +1,30 @@
+@prefix ub:  <http://www.lehigh.edu/~zhp2/2004/0401/univ-bench.owl#> .
+@prefix ex:  <http://example.org/lubm-bench#> .
+@prefix sh:  <http://www.w3.org/ns/shacl#> .
+@prefix sw:  <http://shawell.org/ns#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# S18 -- senior colleague requirement (completion; qualified counting)
+#
+# The rule set (s18_colleagues.lp) materialises the senior-colleague
+# relation: for each faculty member, the FullProfessors employed by the
+# same department. The shape performs qualified counting over the
+# derived edge with a node-kind sanity check: every faculty member must
+# have at least one senior colleague with a doctoral degree, and all
+# senior colleagues must be IRIs.
+ex:HasSeniorColleague
+    a sh:NodeShape ;
+    sw:stratum 1 ;
+    sh:targetSubjectsOf ex:hasSeniorColleague ;
+    sh:property [
+        sh:path ex:hasSeniorColleague ;
+        sh:nodeKind sh:IRI ;
+    ] ;
+    sh:property [
+        sh:path ex:hasSeniorColleague ;
+        sh:qualifiedValueShape [
+            sh:property [ sh:path ub:doctoralDegreeFrom ; sh:minCount 1 ] ;
+        ] ;
+        sh:qualifiedMinCount 1 ;
+    ] .

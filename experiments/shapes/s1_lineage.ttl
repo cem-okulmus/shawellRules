@@ -1,0 +1,26 @@
+@prefix ub:  <http://www.lehigh.edu/~zhp2/2004/0401/univ-bench.owl#> .
+@prefix ex:  <http://example.org/lubm-bench#> .
+@prefix sh:  <http://www.w3.org/ns/shacl#> .
+@prefix sw:  <http://shawell.org/ns#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# T1 -- organizational reach (recursion via rules)
+#
+# The rule set (t1_lineage.lp) computes the transitive closure of
+# ub:subOrganizationOf (ex:partOfOrg) -- a shallow, tree-shaped hierarchy
+# (Department -> University), so the recursion terminates quickly while
+# still exercising the tool's genuinely-recursive rule/DLV code path
+# (distinct from the "conditional answer" pre-pass that a densely
+# connected recursive relation, like a full co-authorship graph, would
+# blow up in). This shape flags any node whose organizational chain does
+# not reach a ub:University.
+ex:Unmoored
+    a sh:NodeShape ;
+    sw:stratum 1 ;
+    sh:targetClass ub:Department ;
+    sh:property [
+        sh:path ex:partOfOrg ;
+        sh:qualifiedValueShape [ sh:class ub:University ] ;
+        sh:qualifiedMinCount 1 ;
+    ] .

@@ -1,0 +1,24 @@
+@prefix ub:  <http://www.lehigh.edu/~zhp2/2004/0401/univ-bench.owl#> .
+@prefix ex:  <http://example.org/lubm-bench#> .
+@prefix sh:  <http://www.w3.org/ns/shacl#> .
+@prefix sw:  <http://shawell.org/ns#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# S16 -- departments with unassigned faculty (stratified evaluation)
+#
+# The rule set (s16_lonely_profs.lp) chains negation across strata:
+# stratum 1 flags faculty that advise someone, stratum 2 derives
+# ex:lonelyProf for faculty advising nobody (negation), stratum 3 lifts
+# the flag to the department level (ex:hasLonely). Run once under the
+# default fixpoint iteration and once with --stratified, mirroring the
+# s4 pair. The shape counts over the derived department flag: a
+# department with unassigned faculty must sit inside some organisation.
+ex:DeptWithIdleFaculty
+    a sh:NodeShape ;
+    sw:stratum 3 ;
+    sh:targetSubjectsOf ex:hasLonely ;
+    sh:property [
+        sh:path ub:subOrganizationOf ;
+        sh:minCount 1 ;
+    ] .

@@ -1,0 +1,22 @@
+@prefix ub:  <http://www.lehigh.edu/~zhp2/2004/0401/univ-bench.owl#> .
+@prefix ex:  <http://example.org/lubm-bench#> .
+@prefix sh:  <http://www.w3.org/ns/shacl#> .
+@prefix sw:  <http://shawell.org/ns#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# Schema 4 -- stratified evaluation
+#
+# The rule set (t4_atrisk.lp) chains two negations across two strata:
+# stratum 1 derives ex:unadvised (as in T2), stratum 2 derives ex:atRisk for
+# unadvised students who are also enrolled in no course. Run once under the
+# default fixpoint iteration and once with --stratified, to compare the two
+# evaluation strategies on the same logical program.
+ex:AtRiskStudent
+    a sh:NodeShape ;
+    sw:stratum 3 ;
+    sh:targetSubjectsOf ex:atRisk ;
+    sh:property [
+        sh:path ub:emailAddress ;
+        sh:minCount 1 ;
+    ] .

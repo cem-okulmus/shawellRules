@@ -1,0 +1,42 @@
+@prefix ub:  <http://www.lehigh.edu/~zhp2/2004/0401/univ-bench.owl#> .
+@prefix ex:  <http://example.org/lubm-bench#> .
+@prefix sh:  <http://www.w3.org/ns/shacl#> .
+@prefix sw:  <http://shawell.org/ns#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# S20 -- good mentors (capstone: triangle completion + mutually
+# recursive shapes + booleans + counting)
+#
+# The rule set (s20_mentors.lp) materialises ex:mentorLink: an advisor
+# relationship kept inside the student's own department (a triangle
+# join). On top of the derived edge sit two *mutually recursive*
+# shapes: a GoodMentor either teaches, or has a supported advisee; a
+# SupportedStudent has an email address and a GoodMentor as advisor.
+# The positive recursion is grounded through the teaching branch, so
+# well-founded evaluation reaches a definite fixpoint. Also exercises
+# sh:targetObjectsOf over a derived edge.
+ex:GoodMentor
+    a sh:NodeShape ;
+    sw:stratum 1 ;
+    sh:targetObjectsOf ex:mentorLink ;
+    sh:or (
+        [ sh:path ub:teacherOf ; sh:minCount 1 ]
+        [
+            sh:path [ sh:inversePath ex:mentorLink ] ;
+            sh:qualifiedValueShape [ sh:node ex:SupportedStudent ] ;
+            sh:qualifiedMinCount 1 ;
+        ]
+    ) .
+
+ex:SupportedStudent
+    a sh:NodeShape ;
+    sw:stratum 1 ;
+    sh:and (
+        [ sh:path ub:emailAddress ; sh:minCount 1 ]
+        [
+            sh:path ub:advisor ;
+            sh:qualifiedValueShape [ sh:node ex:GoodMentor ] ;
+            sh:qualifiedMinCount 1 ;
+        ]
+    ) .

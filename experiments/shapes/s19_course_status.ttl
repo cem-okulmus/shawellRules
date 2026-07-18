@@ -1,0 +1,23 @@
+@prefix ub:  <http://www.lehigh.edu/~zhp2/2004/0401/univ-bench.owl#> .
+@prefix ex:  <http://example.org/lubm-bench#> .
+@prefix sh:  <http://www.w3.org/ns/shacl#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# S19 -- cancelled courses (well-founded negation cycle)
+#
+# The rule set (s19_course_status.lp) is deliberately *unstratifiable*:
+# ex:cancelled and ex:active negate each other in a cycle. Under
+# well-founded semantics courses with at least one enrolled student get
+# the undefined truth value on both flags, while courses nobody takes
+# come out definitely cancelled -- exactly the three-valued behaviour
+# this tool exists to compute (and where stratified engines give up).
+# The shape audits the definite part: a definitely-cancelled course
+# must have no teaching assistant (inverse path + maxCount 0).
+ex:CancelledCourseNoTA
+    a sh:NodeShape ;
+    sh:targetSubjectsOf ex:cancelled ;
+    sh:property [
+        sh:path [ sh:inversePath ub:teachingAssistantOf ] ;
+        sh:maxCount 0 ;
+    ] .

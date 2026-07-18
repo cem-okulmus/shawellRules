@@ -1,0 +1,24 @@
+@prefix ub:  <http://www.lehigh.edu/~zhp2/2004/0401/univ-bench.owl#> .
+@prefix ex:  <http://example.org/lubm-bench#> .
+@prefix sh:  <http://www.w3.org/ns/shacl#> .
+@prefix sw:  <http://shawell.org/ns#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# S7 -- repeat students (implicit target via self-join; sequence path)
+#
+# The rule set (s7_repeat_student.lp) targets students enrolled in two
+# *distinct* courses taught by the same teacher -- a self-join with a
+# disequality that no SHACL target or path can express (the two
+# enrolment edges must reach different courses converging on one
+# teacher). The shape then walks a *sequence path*
+# (ub:memberOf / ub:subOrganizationOf): such a student must belong to a
+# department that sits inside some larger organisation.
+ex:RepeatStudent
+    a sh:NodeShape ;
+    sw:stratum 1 ;
+    sh:targetSubjectsOf ex:repeatStudent ;
+    sh:property [
+        sh:path ( ub:memberOf ub:subOrganizationOf ) ;
+        sh:minCount 1 ;
+    ] .

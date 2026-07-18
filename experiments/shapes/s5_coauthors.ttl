@@ -1,0 +1,24 @@
+@prefix ub:  <http://www.lehigh.edu/~zhp2/2004/0401/univ-bench.owl#> .
+@prefix ex:  <http://example.org/lubm-bench#> .
+@prefix sh:  <http://www.w3.org/ns/shacl#> .
+@prefix sw:  <http://shawell.org/ns#> .
+@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
+
+# S5 -- co-author pairs (implicit target via join; counting)
+#
+# The rule set (s5_coauthors.lp) derives ex:coAuthorWith between two
+# distinct people that share a publication. SHACL targets are unary and
+# cannot express "every node that shares a publication with someone else"
+# -- the join through the shared publication plus the disequality is only
+# expressible as a rule. The shape then does pure counting over the
+# derived edge: a collaborator with fewer than two distinct co-authors
+# is flagged.
+ex:ProlificCollaborator
+    a sh:NodeShape ;
+    sw:stratum 1 ;
+    sh:targetSubjectsOf ex:coAuthorWith ;
+    sh:property [
+        sh:path ex:coAuthorWith ;
+        sh:minCount 2 ;
+    ] .
