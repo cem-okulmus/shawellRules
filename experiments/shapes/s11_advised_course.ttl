@@ -2,13 +2,11 @@
 @prefix ex:  <http://example.org/lubm-bench#> .
 @prefix sh:  <http://www.w3.org/ns/shacl#> .
 @prefix sw:  <http://shawell.org/ns#> .
-@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
-@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 
-# S11 -- taking the advisor's course (triangle target; sh:or)
+# S11 - taking the advisor's course (triangle target; sh:or; diamond property)
 #
 # The rule set (s11_advised_course.lp) targets students enrolled in a
-# course taught by their own advisor -- a *triangle* join (student ->
+# course taught by their own advisor -- a triangle join (student ->
 # advisor -> course <- student) that no combination of SHACL targets or
 # property paths can express, since the path from the student via the
 # advisor and the direct enrolment edge must land on the same course
@@ -16,7 +14,7 @@
 # be reachable by email OR by telephone (sh:or over two property shapes).
 ex:ReachableAdvisee
     a sh:NodeShape ;
-    sw:stratum 1 ;
+    sw:stratum 2 ;
     sh:targetSubjectsOf ex:advisedCourse ;
     sh:or (
         [ sh:path ub:emailAddress ; sh:minCount 1 ]

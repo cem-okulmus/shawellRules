@@ -2,21 +2,19 @@
 @prefix ex:  <http://example.org/lubm-bench#> .
 @prefix sh:  <http://www.w3.org/ns/shacl#> .
 @prefix sw:  <http://shawell.org/ns#> .
-@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
-@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 
 # S12 -- inherited research interests (graph completion; sh:and + sh:not)
 #
-# The rule set (s12_inherited_interest.lp) *completes* the graph: each
+# The rule set (s12_inherited_interest.lp) completes the graph: each
 # student inherits the research interests of their advisor as new
-# ex:inheritedInterest edges -- derived data that the shape then counts.
+# ex:inheritedInterest edges, which is derived data that the shape then counts.
 # The shape combines boolean connectives with counting: a student with
 # inherited interests must have at least one (sh:and branch) but must
 # NOT have four or more (sh:not over a minCount shape), i.e. between one
 # and three inherited interests.
 ex:FocusedStudent
     a sh:NodeShape ;
-    sw:stratum 1 ;
+    sw:stratum 2 ;
     sh:targetSubjectsOf ex:inheritedInterest ;
     sh:and (
         [ sh:path ex:inheritedInterest ; sh:minCount 1 ]

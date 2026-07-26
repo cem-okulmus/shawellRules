@@ -2,21 +2,18 @@
 @prefix ex:  <http://example.org/lubm-bench#> .
 @prefix sh:  <http://www.w3.org/ns/shacl#> .
 @prefix sw:  <http://shawell.org/ns#> .
-@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
-@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 
-# S13 -- exactly one assistantship (union target; sh:xone)
+# S13 - exactly one assistantship (union target; sh:xone)
 #
-# The rule set (s13_employed_students.lp) targets the *union* of three
+# The rule set (s13_employed_students.lp) targets the union of three
 # conditions (research assistants, teaching assistants, and advised
-# students) through three rules with the same head -- a disjunctive
-# target that a single sh:targetClass cannot express. The shape then
+# students) through three rules with the same head. The shape then
 # demands exclusivity with sh:xone: every supported student must hold
-# *exactly one* assistantship. Advised students with no assistantship
+# exactly one assistantship. Advised students with no assistantship
 # fail (zero branches), students holding both fail too (two branches).
 ex:SingleRoleStudent
     a sh:NodeShape ;
-    sw:stratum 1 ;
+    sw:stratum 2 ;
     sh:targetSubjectsOf ex:supported ;
     sh:xone (
         [ sh:class ub:ResearchAssistant ]

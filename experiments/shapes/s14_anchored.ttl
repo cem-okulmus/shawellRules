@@ -2,21 +2,18 @@
 @prefix ex:  <http://example.org/lubm-bench#> .
 @prefix sh:  <http://www.w3.org/ns/shacl#> .
 @prefix sw:  <http://shawell.org/ns#> .
-@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
-@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 
-# S14 -- anchored in the org chart (graph completion; recursive shape)
+# S14 - anchored in the org chart (graph completion; recursive shape)
 #
 # The rule set (s14_anchored.lp) completes the graph by unifying
 # ub:worksFor and ub:subOrganizationOf into a single derived edge
 # ex:orgEdge, so that people and organisational units live in one
-# homogeneous hierarchy. The shape is *recursive* via sh:node: a node
+# homogeneous hierarchy. The shape is recursive via sh:node: a node
 # is Anchored iff some ex:orgEdge successor is a University, or some
-# successor is itself Anchored -- recursion over a rule-derived edge,
-# combining sh:or with qualified counting.
+# successor is itself Anchored
 ex:Anchored
     a sh:NodeShape ;
-    sw:stratum 1 ;
+    sw:stratum 2 ;
     sh:targetSubjectsOf ex:orgEdge ;
     sh:or (
         [

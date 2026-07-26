@@ -2,19 +2,17 @@
 @prefix ex:  <http://example.org/lubm-bench#> .
 @prefix sh:  <http://www.w3.org/ns/shacl#> .
 @prefix sw:  <http://shawell.org/ns#> .
-@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
-@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 
-# T2 -- unadvised undergraduates (negation)
+# S2 -- unadvised undergraduates (negation)
 #
-# The rule set (t2_unadvised.lp) flags every UndergraduateStudent who has no
+# The rule set (s2_unadvised.lp) flags every UndergraduateStudent who has no
 # ub:advisor triple, using a NOT {} block. This shape then requires that any
 # student so flagged still have a way to be reached (an email address) --
 # exercising negation-as-failure evaluation cost over the whole student
 # population, not just the flagged subset.
 ex:UnadvisedStudent
     a sh:NodeShape ;
-    sw:stratum 2 ;
+    sw:stratum 3 ;
     sh:targetSubjectsOf ex:unadvised ;
     sh:property [
         sh:path ub:emailAddress ;

@@ -2,21 +2,19 @@
 @prefix ex:  <http://example.org/lubm-bench#> .
 @prefix sh:  <http://www.w3.org/ns/shacl#> .
 @prefix sw:  <http://shawell.org/ns#> .
-@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
-@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 
-# S6 -- advisor co-authorship audit (graph completion; maxCount 0 audit)
+# S6 - advisor co-authorship audit (graph completion; maxCount 0 audit)
 #
 # The rule set (s6_joint_work.lp) flags students that co-author a
-# publication with their own advisor -- a triangle join through the
+# publication with their own advisor, a triangle join through the
 # publication node (publication -> student, publication -> advisor,
 # student -> advisor) that SHACL property paths cannot express, since
-# both authorship edges must leave the *same* publication. The shape is
+# both authorship edges must leave the same publication. The shape is
 # a forbidden-edge audit: the derived flag must not appear
 # (sh:maxCount 0), so every such student is reported as a violation.
 ex:IndependentWorkOnly
     a sh:NodeShape ;
-    sw:stratum 1 ;
+    sw:stratum 2 ;
     sh:targetClass ub:GraduateStudent ;
     sh:property [
         sh:path ex:jointWork ;

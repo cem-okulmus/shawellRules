@@ -2,10 +2,8 @@
 @prefix ex:  <http://example.org/lubm-bench#> .
 @prefix sh:  <http://www.w3.org/ns/shacl#> .
 @prefix sw:  <http://shawell.org/ns#> .
-@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
-@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 
-# S18 -- senior colleague requirement (completion; qualified counting)
+# S18 - senior colleague requirement (completion; qualified counting)
 #
 # The rule set (s18_colleagues.lp) materialises the senior-colleague
 # relation: for each faculty member, the FullProfessors employed by the
@@ -15,7 +13,7 @@
 # senior colleagues must be IRIs.
 ex:HasSeniorColleague
     a sh:NodeShape ;
-    sw:stratum 1 ;
+    sw:stratum 2 ;
     sh:targetSubjectsOf ex:hasSeniorColleague ;
     sh:property [
         sh:path ex:hasSeniorColleague ;

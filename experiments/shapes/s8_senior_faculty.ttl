@@ -2,19 +2,16 @@
 @prefix ex:  <http://example.org/lubm-bench#> .
 @prefix sh:  <http://www.w3.org/ns/shacl#> .
 @prefix sw:  <http://shawell.org/ns#> .
-@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
-@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 
-# S8 -- senior faculty credentials (implicit target; alternative path)
+# S8 - senior faculty credentials (implicit target; alternative path)
 #
 # The rule set (s8_senior_faculty.lp) targets faculty that teach at
-# least one *graduate* course -- a target conditioned on the class of
-# the value node, which plain sh:targetSubjectsOf cannot restrict. The
-# shape then requires an advanced degree over an *alternative path*:
+# least one graduate course
+# The shape then requires an advanced degree over an alternative path:
 # a masters or doctoral degree from at least one university.
 ex:CredentialedSenior
     a sh:NodeShape ;
-    sw:stratum 1 ;
+    sw:stratum 2 ;
     sh:targetSubjectsOf ex:seniorFaculty ;
     sh:property [
         sh:path [ sh:alternativePath ( ub:mastersDegreeFrom ub:doctoralDegreeFrom ) ] ;

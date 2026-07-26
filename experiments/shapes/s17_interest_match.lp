@@ -3,8 +3,7 @@ PREFIX ex: <http://example.org/lubm-bench#>
 
 # Implicit target with a literal equality constraint: only researchers
 # whose interest is exactly "Research12". The comparison filters the
-# binding of ?i against a constant literal -- a value-conditioned
-# target definition.
+# binding of ?i against a constant literal.
 [1] (?x ex:inFocusArea ?x) :-
     (?x ub:researchInterest ?i),
     ?i = "Research12" .

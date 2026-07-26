@@ -2,13 +2,11 @@
 @prefix ex:  <http://example.org/lubm-bench#> .
 @prefix sh:  <http://www.w3.org/ns/shacl#> .
 @prefix sw:  <http://shawell.org/ns#> .
-@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
-@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 
-# Schema 3 -- mixed shape/rule test via a general atom (shape-membership test)
+# S3 -- mixed shape/rule test via a general atom (shape-membership test)
 #
 # ex:OverloadedFaculty is a plain SHACL shape (faculty teaching more than 4
-# courses). The rule set (t3_overload.lp) reads  ex:OverloadedFaculty's membership
+# courses). The rule set (s3_overload.lp) reads  ex:OverloadedFaculty's membership
 # directly as a general atom in a rule body to derive ex:sharesOverload
 # between two departments of the same university that both have an
 # overloaded faculty member. The shape ex:FlaggedDeptPair then forbids that pairing.
@@ -23,7 +21,7 @@ ex:OverloadedFaculty
 
 ex:FlaggedDeptPair
     a sh:NodeShape ;
-    sw:stratum 1 ;
+    sw:stratum 3 ;
     sh:targetSubjectsOf ex:sharesOverload ;
     sh:property [
         sh:path ex:sharesOverload ;

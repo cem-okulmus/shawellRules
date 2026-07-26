@@ -6,13 +6,13 @@ PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
 # (DLV safety, cf. s2/s4).
 [1] (?p ex:advisesSomeone ?p) :- (?s ub:advisor ?p) .
 
-# Stratum 2: faculty advising nobody -- negation over stratum 1's flag.
+# Stratum 2: faculty advising nobody, needs negation over stratum 1's flag.
 [2] (?p ex:lonelyProf ?p) :-
     (?p ub:worksFor ?d),
     NOT { (?p ex:advisesSomeone ?p) } .
 
-# Stratum 3: lift to the department -- a join over stratum 2's result,
-# so it must run after the negation has settled.
+# Stratum 3: lift to the departmentm, performs a join over stratum 2's result,
+# so it must run after it
 [3] (?d ex:hasLonely ?d) :-
     (?p ex:lonelyProf ?p),
     (?p ub:worksFor ?d) .

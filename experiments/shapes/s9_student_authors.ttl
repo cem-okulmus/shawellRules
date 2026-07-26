@@ -2,20 +2,18 @@
 @prefix ex:  <http://example.org/lubm-bench#> .
 @prefix sh:  <http://www.w3.org/ns/shacl#> .
 @prefix sw:  <http://shawell.org/ns#> .
-@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
-@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 
-# S9 -- publishing students (implicit target; inverse path + counting)
+# S9 - publishing students (implicit target; inverse path + counting)
 #
 # The rule set (s9_student_authors.lp) targets graduate students that
 # author at least one publication. sh:targetObjectsOf ub:publicationAuthor
-# would target *all* authors; restricting the target to students requires
+# would target all authors; restricting the target to students requires
 # the rule's join with rdf:type. The shape then counts publications over
-# an *inverse path*: a publishing student is expected to have at least
-# two papers (^ub:publicationAuthor, sh:minCount 2).
+# an inverse path: a publishing student is expected to have at least
+# two papers 
 ex:EstablishedStudentAuthor
     a sh:NodeShape ;
-    sw:stratum 1 ;
+    sw:stratum 2 ;
     sh:targetSubjectsOf ex:studentAuthor ;
     sh:property [
         sh:path [ sh:inversePath ub:publicationAuthor ] ;

@@ -3,8 +3,7 @@ PREFIX ex: <http://example.org/lubm-bench#>
 
 # Graph completion: flag students that share a publication with their
 # own advisor. Both authorship edges must leave the same publication
-# node and the second author must be exactly the student's advisor -- a
-# triangle join that no SHACL path or target can express.
+# node and the second author must be exactly the student's advisor 
 [1] (?s ex:jointWork ?s) :-
     (?p ub:publicationAuthor ?s),
     (?p ub:publicationAuthor ?a),

@@ -2,21 +2,18 @@
 @prefix ex:  <http://example.org/lubm-bench#> .
 @prefix sh:  <http://www.w3.org/ns/shacl#> .
 @prefix sw:  <http://shawell.org/ns#> .
-@prefix rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
-@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 
-# S17 -- researchers in a fixed area (literal comparison; sh:pattern)
+# S17 - researchers in a fixed area (literal comparison; sh:pattern)
 #
 # The rule set (s17_interest_match.lp) uses an equality constraint
 # against a literal to target exactly the faculty whose research
-# interest is "Research12" -- a value-conditioned target that plain
+# interest is "Research12" . This is a value-conditioned target that plain
 # SHACL targets cannot express (sh:targetSubjectsOf cannot filter by
 # object value). The shape then applies a regex constraint: such a
 # researcher's email address must look like a well-formed address
-# (sh:pattern over the literal value).
 ex:Research12Member
     a sh:NodeShape ;
-    sw:stratum 1 ;
+    sw:stratum 2 ;
     sh:targetSubjectsOf ex:inFocusArea ;
     sh:property [
         sh:path ub:emailAddress ;
