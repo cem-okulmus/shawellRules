@@ -8,7 +8,7 @@ PREFIX rdf: <http://www.w3.org/1999/02/22-rdf-syntax-ns#>
 [1] (?x ex:hasAdvisor ?x) :- (?x ub:advisor ?y) .
 [1] (?x ex:hasCourse ?x) :- (?x ub:takesCourse ?c) .
 
-# Stratum 2: undergraduates with no recorded advisor (as in T2). Depends
+# Stratum 2: undergraduates with no recorded advisor (as in S2). Depends
 # on stratum 1's ex:hasAdvisor.
 [2] (?x ex:unadvised ?x) :-
     (?x rdf:type ub:UndergraduateStudent),

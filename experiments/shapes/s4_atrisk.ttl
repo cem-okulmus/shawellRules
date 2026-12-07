@@ -5,8 +5,9 @@
 
 # S4 - stratified evaluation
 #
-# The rule set (s4_atrisk.lp) chains two negations across two strata:
-# stratum 1 derives ex:unadvised (as in S2), stratum 3 derives ex:atRisk for
+# The rule set (s4_atrisk.lp) chains two negations across strata 2 and 3:
+# stratum 1 derives the positive flags ex:hasAdvisor and ex:hasCourse,
+# stratum 2 derives ex:unadvised (as in S2), stratum 3 derives ex:atRisk for
 # unadvised students who are also enrolled in no course.
 ex:AtRiskStudent
     a sh:NodeShape ;
